@@ -1,0 +1,6 @@
+{
+  "name": "Aviance Ghana Training & Development",
+  "description": "Enterprise Staff Training & Development Management System and Corporate Learning Portal for Aviance Ghana Limited.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,567 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted RBAC record for Super Administrators and Training Administrators.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "adminRole": { "type": "string", "enum": ["SUPER_ADMIN", "TRAINING_ADMIN"] },
+        "inviteId": { "type": "string", "maxLength": 128 },
+        "assignedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "adminRole", "assignedByUid", "createdAt", "updatedAt"]
+    },
+    "RoleAssignmentRecord": {
+      "title": "RoleAssignmentRecord",
+      "description": "Trusted RBAC marker document for Management or Trainer roles.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "role": { "type": "string", "enum": ["MANAGEMENT", "TRAINER"] },
+        "inviteId": { "type": "string", "maxLength": 128 },
+        "assignedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "assignedByUid", "createdAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private employee, trainer, management, or admin profile containing PII protected by owner/admin isolation.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "TRAINING_ADMIN", "TRAINER", "STAFF", "MANAGEMENT"] },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "departmentId": { "type": "string", "maxLength": 64 },
+        "departmentName": { "type": "string", "maxLength": 120 },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "employeeCode": { "type": "string", "maxLength": 40 },
+        "station": { "type": "string", "enum": ["Accra", "Kumasi", "Tamale"] },
+        "jobTitle": { "type": "string", "maxLength": 120 },
+        "emergencyContact": { "type": "string", "maxLength": 160 },
+        "trainerId": { "type": "string", "maxLength": 128 },
+        "trainerCode": { "type": "string", "maxLength": 40 },
+        "specialization": { "type": "string", "maxLength": 200 },
+        "bio": { "type": "string", "maxLength": 1000 },
+        "inviteId": { "type": "string", "maxLength": 128 },
+        "lastLoginAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "email", "fullName", "role", "status", "createdAt", "updatedAt"]
+    },
+    "AccountInvite": {
+      "title": "AccountInvite",
+      "description": "Administrator-provisioned account invitation with hashed 8-character activation code.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "username": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "role": { "type": "string", "enum": ["SUPER_ADMIN", "TRAINING_ADMIN", "TRAINER", "STAFF", "MANAGEMENT"] },
+        "departmentId": { "type": "string", "maxLength": 64 },
+        "departmentName": { "type": "string", "maxLength": 120 },
+        "employeeCode": { "type": "string", "maxLength": 40 },
+        "jobTitle": { "type": "string", "maxLength": 120 },
+        "station": { "type": "string", "enum": ["Accra", "Kumasi", "Tamale"] },
+        "specialization": { "type": "string", "maxLength": 200 },
+        "trainerCode": { "type": "string", "maxLength": 40 },
+        "shortCodeHash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "revoked"] },
+        "expiresAtMs": { "type": "number" },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "acceptedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "username", "fullName", "role", "shortCodeHash", "status", "expiresAtMs", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "PublicSiteBundle": {
+      "title": "PublicSiteBundle",
+      "description": "Published public website content (branding, navigation, CMS pages, public courses, news, gallery, FAQs, venues).",
+      "type": "object",
+      "properties": {
+        "branding": { "type": "object" },
+        "publicEnquiriesEnabled": { "type": "boolean" },
+        "allowGoogleSignIn": { "type": "boolean" },
+        "navigation": { "type": "array" },
+        "pages": { "type": "array" },
+        "categories": { "type": "array" },
+        "courses": { "type": "array" },
+        "news": { "type": "array" },
+        "faqs": { "type": "array" },
+        "gallery": { "type": "array" },
+        "venues": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["branding", "publicEnquiriesEnabled", "allowGoogleSignIn", "navigation", "pages", "categories", "courses", "news", "faqs", "gallery", "venues", "updatedAt"]
+    },
+    "CertificateVerification": {
+      "title": "CertificateVerification",
+      "description": "Minimal non-PII public certificate authenticity record keyed by verification code.",
+      "type": "object",
+      "properties": {
+        "verificationCode": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "certificateNumber": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "status": { "type": "string", "enum": ["valid", "revoked"] },
+        "courseTitle": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "recipientName": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "issuedDate": { "type": "string", "maxLength": 64 },
+        "expiryDate": { "type": "string", "maxLength": 64 },
+        "issuedBy": { "type": "string", "maxLength": 200 }
+      },
+      "required": ["verificationCode", "certificateNumber", "status", "courseTitle", "recipientName", "issuedDate", "issuedBy"]
+    },
+    "ContactEnquiry": {
+      "title": "ContactEnquiry",
+      "description": "Public enquiry submitted through the website Contact Us form.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fullName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "subject": { "type": "string", "minLength": 3, "maxLength": 180 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 4000 },
+        "status": { "type": "string", "enum": ["new", "in_review", "responded", "archived"] },
+        "assignedEmail": { "type": "string", "format": "email", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "fullName", "email", "subject", "message", "status", "assignedEmail", "createdAt", "updatedAt"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Internal Aviance Ghana training course definition.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "slug": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "categoryId": { "type": "string", "maxLength": 64 },
+        "categoryName": { "type": "string", "maxLength": 120 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 4000 },
+        "objectives": { "type": "string", "minLength": 2, "maxLength": 3000 },
+        "syllabus": { "type": "string", "maxLength": 4000 },
+        "intendedAudience": { "type": "string", "maxLength": 500 },
+        "durationHours": { "type": "number" },
+        "durationLabel": { "type": "string", "maxLength": 120 },
+        "deliveryMode": { "type": "string", "maxLength": 60 },
+        "defaultVenueId": { "type": "string", "maxLength": 64 },
+        "venueName": { "type": "string", "maxLength": 140 },
+        "primaryTrainerId": { "type": "string", "maxLength": 128 },
+        "trainerUid": { "type": "string", "maxLength": 128 },
+        "trainerName": { "type": "string", "maxLength": 140 },
+        "capacity": { "type": "number" },
+        "priceGhs": { "type": "number" },
+        "status": { "type": "string", "enum": ["published", "draft", "inactive", "archived"] },
+        "imageUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "title", "slug", "description", "objectives", "durationHours", "capacity", "priceGhs", "status", "createdAt", "updatedAt"]
+    },
+    "CourseAssignment": {
+      "title": "CourseAssignment",
+      "description": "Administrator-controlled staff course enrolment with immutable GHS cost snapshot.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseCode": { "type": "string", "maxLength": 40 },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "categoryName": { "type": "string", "maxLength": 120 },
+        "deliveryMode": { "type": "string", "maxLength": 60 },
+        "durationHours": { "type": "number" },
+        "durationLabel": { "type": "string", "maxLength": 120 },
+        "venueName": { "type": "string", "maxLength": 140 },
+        "trainerUid": { "type": "string", "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "employeeCode": { "type": "string", "maxLength": 40 },
+        "employeeName": { "type": "string", "maxLength": 140 },
+        "departmentName": { "type": "string", "maxLength": 120 },
+        "station": { "type": "string", "enum": ["Accra", "Kumasi", "Tamale"] },
+        "priceSnapshotGhs": { "type": "number" },
+        "status": { "type": "string", "enum": ["assigned", "in_progress", "completed", "cancelled"] },
+        "progressPercent": { "type": "number" },
+        "assignedDate": { "type": "string", "maxLength": 64 },
+        "completionDate": { "type": "string", "maxLength": 64 },
+        "assignedByUid": { "type": "string", "maxLength": 128 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "courseCode", "courseTitle", "employeeUid", "employeeName", "priceSnapshotGhs", "status", "progressPercent", "assignedByUid", "createdAt", "updatedAt"]
+    },
+    "CourseSession": {
+      "title": "CourseSession",
+      "description": "Scheduled classroom or airside training session in Africa/Accra timezone.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseCode": { "type": "string", "maxLength": 40 },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "trainerUid": { "type": "string", "maxLength": 128 },
+        "trainerName": { "type": "string", "maxLength": 140 },
+        "venueId": { "type": "string", "maxLength": 64 },
+        "venueName": { "type": "string", "maxLength": 140 },
+        "sessionTitle": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "startTime": { "type": "string", "maxLength": 64 },
+        "endTime": { "type": "string", "maxLength": 64 },
+        "timezone": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "cancelled"] },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "courseTitle", "sessionTitle", "startTime", "endTime", "timezone", "status", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "LearningMaterial": {
+      "title": "LearningMaterial",
+      "description": "Published manual, presentation, document, or resource link for an internal course.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "trainerUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "description": { "type": "string", "maxLength": 600 },
+        "materialType": { "type": "string", "enum": ["PDF", "Document", "Presentation", "Image", "Video", "Link"] },
+        "fileUrl": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "fileSizeLabel": { "type": "string", "maxLength": 40 },
+        "isPublished": { "type": "boolean" },
+        "uploadedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "title", "materialType", "fileUrl", "isPublished", "uploadedByUid", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Trainer-recorded session attendance status for an enrolled trainee.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sessionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "sessionTitle": { "type": "string", "maxLength": 180 },
+        "startTime": { "type": "string", "maxLength": 64 },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "trainerUid": { "type": "string", "maxLength": 128 },
+        "assignmentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "status": { "type": "string", "enum": ["Present", "Absent", "Late", "Excused"] },
+        "remarks": { "type": "string", "maxLength": 400 },
+        "recordedByUid": { "type": "string", "maxLength": 128 },
+        "updatedByUid": { "type": "string", "maxLength": 128 },
+        "recordedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "sessionId", "courseId", "assignmentId", "employeeUid", "status", "recordedByUid", "updatedByUid", "recordedAt", "updatedAt"]
+    },
+    "Assessment": {
+      "title": "Assessment",
+      "description": "Course examination, practical check, assignment, or evaluation.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "trainerUid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "assessmentType": { "type": "string", "enum": ["Written Examination", "Practical Assessment", "Assignment", "Evaluation"] },
+        "instructions": { "type": "string", "maxLength": 2000 },
+        "maxScore": { "type": "number" },
+        "passScore": { "type": "number" },
+        "assessmentDate": { "type": "string", "maxLength": 64 },
+        "isPublished": { "type": "boolean" },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "courseId", "title", "assessmentType", "maxScore", "passScore", "assessmentDate", "isPublished", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "AssessmentResult": {
+      "title": "AssessmentResult",
+      "description": "Graded score and instructor feedback for a participant assessment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assessmentId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assessmentTitle": { "type": "string", "maxLength": 180 },
+        "assessmentType": { "type": "string", "maxLength": 80 },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "trainerUid": { "type": "string", "maxLength": 128 },
+        "assignmentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "score": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "passScore": { "type": "number" },
+        "passed": { "type": "boolean" },
+        "feedback": { "type": "string", "maxLength": 1000 },
+        "publishedToTrainee": { "type": "boolean" },
+        "gradedByUid": { "type": "string", "maxLength": 128 },
+        "gradedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "assessmentId", "courseId", "assignmentId", "employeeUid", "score", "maxScore", "passScore", "passed", "publishedToTrainee", "gradedByUid", "gradedAt", "updatedAt"]
+    },
+    "Certificate": {
+      "title": "Certificate",
+      "description": "Official Aviance Ghana Training Centre completion certificate.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignmentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "courseId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "courseCode": { "type": "string", "maxLength": 40 },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeName": { "type": "string", "maxLength": 140 },
+        "certificateNumber": { "type": "string", "minLength": 4, "maxLength": 64 },
+        "verificationCode": { "type": "string", "minLength": 4, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "issuedDate": { "type": "string", "maxLength": 64 },
+        "expiryDate": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["valid", "revoked"] },
+        "signatoryName": { "type": "string", "maxLength": 140 },
+        "signatoryTitle": { "type": "string", "maxLength": 140 },
+        "issuedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "assignmentId", "courseId", "courseTitle", "employeeUid", "employeeName", "certificateNumber", "verificationCode", "issuedDate", "status", "signatoryName", "signatoryTitle", "issuedByUid", "createdAt", "updatedAt"]
+    },
+    "TrainingCostRecord": {
+      "title": "TrainingCostRecord",
+      "description": "Immutable GHS cost snapshot record captured at course enrolment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "assignmentId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "employeeCode": { "type": "string", "maxLength": 40 },
+        "employeeName": { "type": "string", "maxLength": 140 },
+        "departmentName": { "type": "string", "maxLength": 120 },
+        "courseCode": { "type": "string", "maxLength": 40 },
+        "courseTitle": { "type": "string", "maxLength": 180 },
+        "costCategory": { "type": "string", "maxLength": 80 },
+        "recordedValueGhs": { "type": "number" },
+        "recordedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "assignmentId", "employeeUid", "employeeName", "courseCode", "courseTitle", "costCategory", "recordedValueGhs", "recordedAt", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "In-app portal notification scoped strictly to its recipient user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "eventType": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "category": { "type": "string", "enum": ["accountSecurity", "courseAssignments", "trainingSchedules", "trainingReminders", "learningMaterials", "assessmentsDeadlines", "resultsPublished", "certificatesIssued", "announcements"] },
+        "priority": { "type": "string", "enum": ["normal", "high", "urgent"] },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 1000 },
+        "linkUrl": { "type": "string", "maxLength": 300 },
+        "referenceType": { "type": "string", "maxLength": 64 },
+        "referenceId": { "type": "string", "maxLength": 128 },
+        "idempotencyKey": { "type": "string", "maxLength": 160 },
+        "isRead": { "type": "boolean" },
+        "readAt": { "type": "string", "maxLength": 64 },
+        "isArchived": { "type": "boolean" },
+        "archivedAt": { "type": "string", "maxLength": 64 },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "emailQueued": { "type": "boolean" },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "recipientUid", "eventType", "title", "message", "isRead", "emailQueued", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "NotificationPreference": {
+      "title": "NotificationPreference",
+      "description": "Per-user notification channel and category preferences.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "inAppEnabled": { "type": "boolean" },
+        "emailEnabled": { "type": "boolean" },
+        "pushEnabled": { "type": "boolean" },
+        "categories": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "inAppEnabled", "emailEnabled", "pushEnabled", "categories", "updatedAt"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Targeted administrative announcement with optional scheduling, expiry, and multi-channel flags.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 180 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 4000 },
+        "priority": { "type": "string", "enum": ["normal", "high", "urgent"] },
+        "targetRole": { "type": "string", "maxLength": 64 },
+        "targetDepartment": { "type": "string", "maxLength": 120 },
+        "channels": { "type": "object" },
+        "scheduledFor": { "type": "string", "maxLength": 64 },
+        "expiresAt": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["published", "scheduled", "sent", "cancelled"] },
+        "recipientCount": { "type": "number" },
+        "createdByUid": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 140 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "message", "priority", "channels", "status", "recipientCount", "createdByUid", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Strictly immutable chronological security and operational audit trail.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorEmail": { "type": "string", "maxLength": 160 },
+        "actorRole": { "type": "string", "maxLength": 40 },
+        "action": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "entityType": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "entityId": { "type": "string", "maxLength": 128 },
+        "summary": { "type": "string", "minLength": 2, "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "action", "entityType", "summary", "createdAt"]
+    },
+    "PortalIndex": {
+      "title": "PortalIndex",
+      "description": "Named single-document portal operational ledgers, CMS bundle, permissions matrix, and analytics snapshots.",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "minLength": 2, "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["key", "updatedAt"]
+    },
+    "ConnectionHealth": {
+      "title": "ConnectionHealth",
+      "description": "Lightweight Firestore connection verification document.",
+      "type": "object",
+      "properties": {
+        "status": { "type": "string" }
+      },
+      "required": ["status"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted RBAC records for Super Administrators and Training Administrators."
+    },
+    "/management/{uid}": {
+      "schema": { "$ref": "#/entities/RoleAssignmentRecord" },
+      "description": "Trusted RBAC marker documents for Management / Report Viewers."
+    },
+    "/trainers_acl/{uid}": {
+      "schema": { "$ref": "#/entities/RoleAssignmentRecord" },
+      "description": "Trusted RBAC marker documents for Trainers / Instructors."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles and employee/trainer metadata isolated by owner and admin rules."
+    },
+    "/invites/{inviteId}": {
+      "schema": { "$ref": "#/entities/AccountInvite" },
+      "description": "Invitation-only provisioning records with 8-character activation code hashes."
+    },
+    "/public_site/{docId}": {
+      "schema": { "$ref": "#/entities/PublicSiteBundle" },
+      "description": "Published public website configuration and CMS content (docId: bootstrap)."
+    },
+    "/certificate_verifications/{code}": {
+      "schema": { "$ref": "#/entities/CertificateVerification" },
+      "description": "Non-listable public certificate authenticity lookup records keyed by verification code."
+    },
+    "/contact_enquiries/{enquiryId}": {
+      "schema": { "$ref": "#/entities/ContactEnquiry" },
+      "description": "Public contact enquiries readable only by authorized administrators."
+    },
+    "/courses/{courseId}": {
+      "schema": { "$ref": "#/entities/Course" },
+      "description": "Internal training course catalogue records."
+    },
+    "/course_assignments/{assignmentId}": {
+      "schema": { "$ref": "#/entities/CourseAssignment" },
+      "description": "Course enrolments with immutable GHS training cost snapshots."
+    },
+    "/course_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CourseSession" },
+      "description": "Scheduled classroom and airside sessions in Africa/Accra timezone."
+    },
+    "/learning_materials/{materialId}": {
+      "schema": { "$ref": "#/entities/LearningMaterial" },
+      "description": "Instructor-uploaded course learning materials and resources."
+    },
+    "/attendance/{attendanceId}": {
+      "schema": { "$ref": "#/entities/AttendanceRecord" },
+      "description": "Session attendance records logged by instructors or administrators."
+    },
+    "/assessments/{assessmentId}": {
+      "schema": { "$ref": "#/entities/Assessment" },
+      "description": "Written examinations, practical assessments, and evaluations."
+    },
+    "/assessment_results/{resultId}": {
+      "schema": { "$ref": "#/entities/AssessmentResult" },
+      "description": "Graded participant assessment scores and feedback."
+    },
+    "/certificates/{certId}": {
+      "schema": { "$ref": "#/entities/Certificate" },
+      "description": "Issued completion certificates synchronized atomically with public verification."
+    },
+    "/training_cost_records/{costId}": {
+      "schema": { "$ref": "#/entities/TrainingCostRecord" },
+      "description": "Immutable internal GHS cost snapshot accounting records."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/Notification" },
+      "description": "Per-user portal notifications."
+    },
+    "/notification_preferences/{uid}": {
+      "schema": { "$ref": "#/entities/NotificationPreference" },
+      "description": "Owner-isolated notification channel and category preferences."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Targeted administrative announcements created by Super Admins or Training Admins."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable security and operational audit trail."
+    },
+    "/portal_indexes/{indexId}": {
+      "schema": { "$ref": "#/entities/PortalIndex" },
+      "description": "Role-gated single-document ledgers (directory, courses, enrolments, sessions, certificates, costs, enquiries, cms_bundle, roles_permissions, catalog_options, audit_recent)."
+    },
+    "/test/{docId}": {
+      "schema": { "$ref": "#/entities/ConnectionHealth" },
+      "description": "Startup Firestore connection validation probe (docId: connection)."
+    }
+  }
+}

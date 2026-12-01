@@ -1,0 +1,73 @@
+@import "tailwindcss";
+
+:root {
+  --aviance-blue: #284898;
+  --aviance-blue-hover: #1e3778;
+  --aviance-cyan: #00b0d8;
+  --aviance-cyan-hover: #0094b6;
+  --aviance-sky: #88d0e8;
+  --aviance-green: #80c040;
+  --aviance-green-deep: #467815;
+  --aviance-navy: #172b4d;
+  --aviance-bg: #f5f8fc;
+  --aviance-surface: #ffffff;
+  --aviance-border: #e2e8f0;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    background-color: var(--aviance-bg);
+    color: var(--aviance-navy);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Manrope', 'Plus Jakarta Sans', system-ui, sans-serif;
+  }
+
+  .font-mono, .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-mono {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+}
+
+@keyframes aviance-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.aviance-skeleton {
+  background: linear-gradient(90deg, #e8eef6 25%, #f3f7fc 50%, #e8eef6 75%);
+  background-size: 200% 100%;
+  animation: aviance-shimmer 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .aviance-skeleton {
+    animation: none;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+  }
+}

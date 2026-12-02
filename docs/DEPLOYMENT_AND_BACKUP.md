@@ -36,6 +36,7 @@ Firebase client/project configuration is loaded from `/firebase-applet-config.js
    npm run lint
    npm run build
    ```
+   - Vercel deployments use `vercel.json` to serve the SPA for direct client-side routes (such as `/portal`) while leaving `/api/*` requests untouched.
 4. **Start Production Server**:
    ```bash
    npm start

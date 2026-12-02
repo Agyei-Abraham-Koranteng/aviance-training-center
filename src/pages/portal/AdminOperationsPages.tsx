@@ -15,7 +15,6 @@ import {
   CheckCircle2,
   FileText,
   Calendar,
-  Mail,
   Send,
   AlertTriangle,
 } from 'lucide-react';
@@ -184,7 +183,7 @@ export const AdminDashboard: React.FC = () => {
 };
 
 export const UsersAndStaffPage: React.FC = () => {
-  const { user, gmailAccessToken, gmailSenderEmail, connectGmailSender, disconnectGmailSender } = useAuth();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [roleFilter, setRoleFilter] = useState('all');
   const [createOpen, setCreateOpen] = useState(false);
@@ -199,6 +198,7 @@ export const UsersAndStaffPage: React.FC = () => {
     useDevLink: boolean;
     token: string;
     emailSent?: boolean;
+    emailProvider?: string;
   } | null>(null);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [sendingBulkEmails, setSendingBulkEmails] = useState(false);
@@ -238,15 +238,6 @@ export const UsersAndStaffPage: React.FC = () => {
     }
     const origin = window.location.origin.replace(/^https:\/\/ais-dev-/i, 'https://ais-pre-');
     return `${origin}${res.activationLink}`;
-  };
-
-  const handleConnectGmail = async () => {
-    try {
-      const { email: connected } = await connectGmailSender();
-      toast.success(`Gmail connected (${connected || 'Google account'}) for sending activation emails.`);
-    } catch (err: any) {
-      toast.error(err?.message || 'Unable to connect Gmail sender.');
-    }
   };
 
   const handleCreateUser = async (e: React.FormEvent) => {
@@ -296,15 +287,9 @@ export const UsersAndStaffPage: React.FC = () => {
     if (!activationResult) return;
     setSendingEmail(true);
     try {
-      let token = gmailAccessToken;
-      if (!token) {
-        const res = await connectGmailSender();
-        token = res.accessToken;
-      }
       const chosenUrl = activationResult.useDevLink ? activationResult.devLink : activationResult.link;
-      await apiFetch('/api/admin/users/send-activation-email', {
+      const result = await apiFetch<{ provider: string }>('/api/admin/users/send-activation-email', {
         method: 'POST',
-        headers: { 'X-Gmail-Token': token },
         body: JSON.stringify({
           toEmail: activationResult.email,
           recipientName: activationResult.fullName,
@@ -312,13 +297,12 @@ export const UsersAndStaffPage: React.FC = () => {
           activationUrl: chosenUrl,
         }),
       });
-      setActivationResult((prev) => (prev ? { ...prev, emailSent: true } : null));
+      setActivationResult((prev) => (
+        prev ? { ...prev, emailSent: true, emailProvider: result.provider } : null
+      ));
       toast.success(`Activation code and link sent to ${activationResult.email}.`);
     } catch (err: any) {
-      if (String(err?.message || '').toLowerCase().includes('expired')) {
-        disconnectGmailSender();
-      }
-      toast.error(err?.message || 'Unable to send email via Gmail.');
+      toast.error(err?.message || 'Unable to send activation email.');
     } finally {
       setSendingEmail(false);
     }
@@ -363,16 +347,10 @@ export const UsersAndStaffPage: React.FC = () => {
     if (!csvReport?.created?.length) return;
     setSendingBulkEmails(true);
     try {
-      let token = gmailAccessToken;
-      if (!token) {
-        const res = await connectGmailSender();
-        token = res.accessToken;
-      }
       let sent = 0;
       for (const item of csvReport.created) {
         await apiFetch('/api/admin/users/send-activation-email', {
           method: 'POST',
-          headers: { 'X-Gmail-Token': token },
           body: JSON.stringify({
             toEmail: item.email,
             recipientName: item.fullName || item.email,
@@ -384,7 +362,7 @@ export const UsersAndStaffPage: React.FC = () => {
       }
       setConfirmBulkOpen(false);
       setCsvReport((prev: any) => (prev ? { ...prev, emailsSentCount: sent } : prev));
-      toast.success(`Sent ${sent} activation email(s) via Gmail.`);
+      toast.success(`Sent ${sent} activation email(s) through the configured email service.`);
     } catch (err: any) {
       toast.error(err?.message || 'Bulk email dispatch encountered an error.');
     } finally {
@@ -492,17 +470,6 @@ export const UsersAndStaffPage: React.FC = () => {
         description="Invitation-based provisioning — no public self-registration permitted"
         actions={
           <>
-            {gmailSenderEmail ? (
-              <Button variant="outline" size="sm" onClick={disconnectGmailSender}>
-                <Mail className="w-4 h-4 text-[#467815]" />
-                <span className="truncate max-w-[160px]">Gmail: {gmailSenderEmail}</span>
-              </Button>
-            ) : (
-              <Button variant="outline" size="sm" onClick={handleConnectGmail}>
-                <Mail className="w-4 h-4 text-[var(--aviance-blue)]" />
-                <span>Connect Gmail Sender</span>
-              </Button>
-            )}
             <Button variant="outline" size="sm" onClick={() => setCsvOpen(true)}>
               <Upload className="w-4 h-4" />
               <span>Import Staff CSV</span>
@@ -674,8 +641,7 @@ export const UsersAndStaffPage: React.FC = () => {
       >
         <div className="space-y-4 text-xs">
           <p className="text-slate-600 leading-relaxed">
-            You are about to send <strong>{csvReport?.created?.length || 0}</strong> activation email(s) containing one-time activation codes and links via your connected Gmail account
-            {gmailSenderEmail ? ` (${gmailSenderEmail})` : ''}.
+            You are about to send <strong>{csvReport?.created?.length || 0}</strong> activation email(s) containing one-time activation codes and links through the configured server email service.
           </p>
           <div className="flex justify-end gap-2">
             <Button size="sm" variant="outline" onClick={() => setConfirmBulkOpen(false)}>Cancel</Button>
@@ -770,15 +736,16 @@ export const UsersAndStaffPage: React.FC = () => {
             {activationResult.emailSent ? (
               <div className="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center gap-2 font-semibold">
                 <CheckCircle2 className="w-4 h-4 text-[#467815] shrink-0" />
-                <span>Activation email sent via Gmail to {activationResult.email}.</span>
+                <span>
+                  Activation email sent to {activationResult.email}
+                  {activationResult.emailProvider ? ` via ${activationResult.emailProvider}` : ''}.
+                </span>
               </div>
             ) : (
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                 <p className="font-semibold text-[var(--aviance-navy)]">Email Dispatch Confirmation</p>
                 <p className="text-slate-600">
-                  {gmailSenderEmail
-                    ? `Ready to send this activation code and link from ${gmailSenderEmail} to ${activationResult.email}.`
-                    : `Connect your Gmail account to automatically send this activation code and link directly to ${activationResult.email}.`}
+                  The activation code and selected link will be sent directly to the registered address {activationResult.email} through the configured server email service.
                 </p>
               </div>
             )}
@@ -796,16 +763,10 @@ export const UsersAndStaffPage: React.FC = () => {
                 <Copy className="w-3.5 h-3.5" />
                 <span>Copy Link</span>
               </Button>
-              {!activationResult.emailSent && !gmailAccessToken && (
-                <Button size="sm" variant="outline" onClick={handleConnectGmail}>
-                  <Mail className="w-3.5 h-3.5" />
-                  <span>Connect Gmail</span>
-                </Button>
-              )}
               {!activationResult.emailSent && (
                 <Button size="sm" loading={sendingEmail} onClick={handleSendActivationEmail}>
                   <Send className="w-3.5 h-3.5" />
-                  <span>{gmailAccessToken ? 'Confirm & Send Email' : 'Connect & Send Email'}</span>
+                  <span>Send Link &amp; Code</span>
                 </Button>
               )}
               <Button size="sm" variant="ghost" onClick={() => setActivationResult(null)}>

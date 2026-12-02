@@ -14,6 +14,7 @@ See `.env.example` for placeholders (never commit secrets):
 - Variables prefixed with `VITE_` are compiled into browser code and are public. Use them only for client configuration and public keys.
 - Keep `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `SESSION_SECRET`, `VAPID_PRIVATE_KEY`, email credentials, and database passwords server-side; never use a `VITE_` prefix for these.
 - `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_SUPABASE_PUBLISHABLE_KEY`: public Supabase client configuration; protect data with Row Level Security policies.
+- For Vercel activation emails, configure server-side `SUPABASE_SERVICE_ROLE_KEY` and either `EMAIL_PROVIDER=resend` with `RESEND_API_KEY`, or `EMAIL_PROVIDER=smtp` with the SMTP settings (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`). Set `EMAIL_FROM` to a verified sender address. Never use a `VITE_` prefix for these server credentials.
 - `SQL_HOST`: Cloud SQL instance host / Unix socket path
 - `SQL_USER`: PostgreSQL username
 - `SQL_PASSWORD`: PostgreSQL password

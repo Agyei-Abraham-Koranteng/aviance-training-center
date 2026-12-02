@@ -6,6 +6,10 @@ import dotenv from 'dotenv';
 import { z } from 'zod';
 import { AuthRequest, requireAuth, requireRole } from './src/server/authMiddleware.ts';
 import {
+  ActivationEmailRequestError,
+  dispatchActivationEmail,
+} from './src/server/activationEmailService.ts';
+import {
   buildBrandedEmail,
   interpolateTemplate,
   sendTransactionalEmail,
@@ -187,56 +191,13 @@ app.post(
   notifyRateLimiter,
   async (req: AuthRequest, res) => {
     try {
-      const gmailAccessToken = String(req.headers['x-gmail-token'] || '').trim();
-      const schema = z.object({
-        toEmail: z.string().trim().email(),
-        recipientName: z.string().trim().min(1).max(160),
-        activationCode: z.string().trim().min(6).max(80),
-        activationUrl: z.string().trim().min(1).max(500),
-      });
-      const parsed = schema.safeParse(req.body);
-      if (!parsed.success) {
-        return res.status(400).json({ error: 'Invalid activation email parameters.' });
-      }
-
-      const parsedUrl = new URL(parsed.data.activationUrl, 'https://aviance.local');
-      if (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:') {
-        return res.status(400).json({ error: 'Invalid activation link URL scheme.' });
-      }
+      const { data, rendered, sendResult } = await dispatchActivationEmail(req.body);
 
       const engine = getNotificationEngine();
-      const company = 'Aviance Ghana Training Centre';
-      const subject = `${company} — Account Activation Code (${parsed.data.activationCode})`;
-      const rendered = buildBrandedEmail({
-        subject,
-        heading: 'Activate Your Training Portal Account',
-        preheader: `Activation code ${parsed.data.activationCode} for Aviance Ghana Training Portal`,
-        recipientName: parsed.data.recipientName,
-        bodyParagraphs: [
-          'Your Aviance Ghana Staff Training & Development Portal account has been provisioned. Use the activation code or button below to verify your Google email and activate portal access:',
-          `If clicking the button does not open directly, open the portal's Activate Invited Account page and enter code ${parsed.data.activationCode}.`,
-        ],
-        highlightLabel: 'One-Time Activation Code',
-        highlightValue: parsed.data.activationCode,
-        ctaLabel: 'Activate Portal Account',
-        ctaUrl: parsed.data.activationUrl,
-        footerNote: 'This activation code expires in 7 days. Sign in with the Google account matching your invitation email.',
-        priority: 'high',
-        unsubscribeHint: 'Mandatory onboarding & account security communication.',
-      });
-
-      const sendResult = await sendTransactionalEmail({
-        toEmail: parsed.data.toEmail,
-        subject: rendered.subject,
-        html: rendered.html,
-        text: rendered.text,
-        gmailAccessToken: gmailAccessToken || null,
-      });
-
       engine.recordImmediateEmailDelivery({
         eventType: 'account_created',
-        recipientEmail: parsed.data.toEmail,
-        recipientName: parsed.data.recipientName,
+        recipientEmail: data.toEmail,
+        recipientName: data.recipientName,
         subject: rendered.subject,
         provider: sendResult.provider,
         status: sendResult.ok ? 'sent' : 'failed',
@@ -247,7 +208,7 @@ app.post(
       if (!sendResult.ok) {
         if (sendResult.provider === 'unconfigured') {
           return res.status(400).json({
-            error: 'No server email provider configured (RESEND_API_KEY/SMTP_HOST) and Gmail sender not connected. Connect Gmail Sender or configure transactional email.',
+            error: 'Email delivery is not configured. Set RESEND_API_KEY or SMTP settings in the server environment.',
           });
         }
         return res.status(502).json({ error: sendResult.error || 'Unable to send activation email.' });
@@ -258,9 +219,12 @@ app.post(
         provider: sendResult.provider,
         messageId: sendResult.messageId || null,
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
+      if (err instanceof ActivationEmailRequestError) {
+        return res.status(400).json({ error: err.message });
+      }
       console.error('Send activation email failed:', err);
-      return res.status(500).json({ error: err?.message || 'Unable to send activation email.' });
+      return res.status(500).json({ error: 'Unable to send activation email.' });
     }
   }
 );

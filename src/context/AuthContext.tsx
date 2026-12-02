@@ -252,16 +252,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const connectGmailSender = useCallback(async () => {
-    // Gmail sender integration placeholder or Supabase OAuth with Google
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        scopes: 'https://www.googleapis.com/auth/gmail.send',
-        redirectTo: window.location.origin,
-      },
-    });
-    if (error) throw error;
-    return { accessToken: '', email: null };
+    const [{ GoogleAuthProvider, signInWithPopup }, { auth: firebaseAuth, gmailAuthProvider }] =
+      await Promise.all([import('firebase/auth'), import('../lib/firebase.ts')]);
+    const result = await signInWithPopup(firebaseAuth, gmailAuthProvider);
+    const accessToken = GoogleAuthProvider.credentialFromResult(result)?.accessToken;
+    if (!accessToken || !result.user.email) {
+      throw new Error('Google did not provide a Gmail sender token and email address.');
+    }
+
+    setGmailAccessToken(accessToken);
+    setGmailSenderEmail(result.user.email);
+    return { accessToken, email: result.user.email };
   }, []);
 
   const logout = useCallback(async () => {

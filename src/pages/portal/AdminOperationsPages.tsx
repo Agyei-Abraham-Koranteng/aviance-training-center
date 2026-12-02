@@ -183,7 +183,7 @@ export const AdminDashboard: React.FC = () => {
 };
 
 export const UsersAndStaffPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, gmailAccessToken, gmailSenderEmail, connectGmailSender } = useAuth();
   const queryClient = useQueryClient();
   const [roleFilter, setRoleFilter] = useState('all');
   const [createOpen, setCreateOpen] = useState(false);
@@ -217,6 +217,15 @@ export const UsersAndStaffPage: React.FC = () => {
 
   const [csvText, setCsvText] = useState('fullName,email,employeeCode,jobTitle,station,departmentCode\nKwame Mensah,kwame.mensah@avianceghana.com,AVG-1001,Ramp Agent,Accra,RMP');
   const [csvReport, setCsvReport] = useState<any>(null);
+
+  const handleConnectGmailSender = async () => {
+    try {
+      const { email: senderEmail } = await connectGmailSender();
+      toast.success(`Gmail sender connected: ${senderEmail}`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Unable to connect a Gmail sender.');
+    }
+  };
 
   const { data: users = [], isLoading } = useQuery<any[]>({
     queryKey: ['admin-users'],
@@ -290,6 +299,7 @@ export const UsersAndStaffPage: React.FC = () => {
       const chosenUrl = activationResult.useDevLink ? activationResult.devLink : activationResult.link;
       const result = await apiFetch<{ provider: string }>('/api/admin/users/send-activation-email', {
         method: 'POST',
+        headers: gmailAccessToken ? { 'X-Gmail-Token': gmailAccessToken } : undefined,
         body: JSON.stringify({
           toEmail: activationResult.email,
           recipientName: activationResult.fullName,
@@ -351,6 +361,7 @@ export const UsersAndStaffPage: React.FC = () => {
       for (const item of csvReport.created) {
         await apiFetch('/api/admin/users/send-activation-email', {
           method: 'POST',
+          headers: gmailAccessToken ? { 'X-Gmail-Token': gmailAccessToken } : undefined,
           body: JSON.stringify({
             toEmail: item.email,
             recipientName: item.fullName || item.email,
@@ -470,6 +481,21 @@ export const UsersAndStaffPage: React.FC = () => {
         description="Invitation-based provisioning — no public self-registration permitted"
         actions={
           <>
+            {gmailSenderEmail ? (
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold text-emerald-700">
+                  Gmail sender: {gmailSenderEmail}
+                </span>
+                <Button variant="outline" size="sm" onClick={() => void handleConnectGmailSender()}>
+                  Change
+                </Button>
+              </div>
+            ) : (
+              <Button variant="outline" size="sm" onClick={() => void handleConnectGmailSender()}>
+                <Send className="w-4 h-4" />
+                <span>Connect Gmail Sender</span>
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={() => setCsvOpen(true)}>
               <Upload className="w-4 h-4" />
               <span>Import Staff CSV</span>
@@ -745,7 +771,7 @@ export const UsersAndStaffPage: React.FC = () => {
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                 <p className="font-semibold text-[var(--aviance-navy)]">Email Dispatch Confirmation</p>
                 <p className="text-slate-600">
-                  The activation code and selected link will be sent directly to the registered address {activationResult.email} through the configured server email service.
+                  The activation code and selected link will be sent directly to {activationResult.email}. A configured email service or connected Gmail sender is required.
                 </p>
               </div>
             )}

@@ -30,12 +30,13 @@ export default async function handler(req: Request, res: Response) {
       return res.status(403).json({ error: 'Only administrators can send activation emails.' });
     }
 
-    const { data, sendResult } = await dispatchActivationEmail(req.body);
+    const gmailAccessToken = String(req.headers['x-gmail-token'] || '').trim() || null;
+    const { data, sendResult } = await dispatchActivationEmail(req.body, gmailAccessToken);
     if (!sendResult.ok) {
       const status = sendResult.provider === 'unconfigured' ? 503 : 502;
       const error =
         sendResult.provider === 'unconfigured'
-          ? 'Email delivery is not configured. Set RESEND_API_KEY or SMTP settings in the Vercel environment.'
+          ? 'Email delivery is not configured. Set up a server email provider or connect a Gmail sender.'
           : sendResult.error || 'Unable to send activation email.';
       return res.status(status).json({ error });
     }

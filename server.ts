@@ -208,7 +208,7 @@ app.post(
       if (!sendResult.ok) {
         if (sendResult.provider === 'unconfigured') {
           return res.status(400).json({
-            error: 'Email delivery is not configured. Set RESEND_API_KEY or SMTP settings in the server environment.',
+            error: 'Email delivery is not configured. Set up a server email provider or connect a Gmail sender.',
           });
         }
         return res.status(502).json({ error: sendResult.error || 'Unable to send activation email.' });

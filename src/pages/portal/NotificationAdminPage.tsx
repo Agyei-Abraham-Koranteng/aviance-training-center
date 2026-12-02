@@ -155,6 +155,15 @@ export const NotificationAdminPage: React.FC = () => {
     }
   };
 
+  const handleConnectGmailSender = async () => {
+    try {
+      const { email } = await connectGmailSender();
+      toast.success(`Gmail sender connected: ${email}`);
+    } catch (err: any) {
+      toast.error(err?.message || 'Unable to connect a Gmail sender.');
+    }
+  };
+
   const handleRetryDelivery = async (id: string) => {
     try {
       await apiFetch(`/api/notify/admin/retry/${encodeURIComponent(id)}`, { method: 'POST' });
@@ -533,8 +542,8 @@ export const NotificationAdminPage: React.FC = () => {
               </div>
               {provider.activeProvider === 'unconfigured' && !gmailAccessToken && (
                 <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
-                  <span>No RESEND_API_KEY/SMTP_HOST configured yet. Connect Gmail Sender to test outbound emails interactively:</span>
-                  <Button size="sm" variant="outline" onClick={() => void connectGmailSender()}>
+                  <span>No RESEND_API_KEY/SMTP_HOST configured. Connect Gmail Sender for activation and test emails:</span>
+                  <Button size="sm" variant="outline" onClick={() => void handleConnectGmailSender()}>
                     Connect Gmail Sender
                   </Button>
                 </div>

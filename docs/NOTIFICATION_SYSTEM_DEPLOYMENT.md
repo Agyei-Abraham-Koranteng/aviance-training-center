@@ -69,6 +69,11 @@ EMAIL_FROM="Aviance Ghana Training <training@avianceghana.com>"
 EMAIL_REPLY_TO=training@avianceghana.com
 ```
 
+### Option C: Delegated Gmail OAuth (no SMTP password or sender-domain DNS)
+An administrator can connect the Google Workspace sender from the staff directory. Enable Google sign-in in Firebase Authentication and add the deployed Vercel hostname under **Authorized domains**. The Google account must grant the app the `gmail.send` permission, and the Gmail API must be enabled for the Firebase/Google Cloud project. The access token is held in the active browser session and passed to the server only for the send request; it is not stored as a Vercel secret. Use the `itoffice@avianceghana.com` account if that is the required sender. Workspace policy may require an administrator to trust the OAuth app or allow the Gmail scope.
+
+Gmail OAuth is a fallback when neither Resend nor SMTP is configured. If a server email provider is configured, that provider remains preferred.
+
 ### Required DNS Authentication Records
 Configure these DNS records on `avianceghana.com` (or your verified sending subdomain such as `mail.avianceghana.com`) via your provider dashboard before going live:
 1. **SPF (`TXT`)**: Authorize your ESP's sending servers (e.g., `v=spf1 include:_spf.resend.com ~all` or `include:amazonses.com ~all`).

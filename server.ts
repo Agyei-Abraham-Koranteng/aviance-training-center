@@ -21,6 +21,7 @@ import {
   resolveBasePortalOrigin,
   sanitizeDestinationUrl,
 } from './src/server/notificationEngine.ts';
+import { supabase } from './src/server/supabaseClient.ts';
 
 dotenv.config();
 
@@ -226,6 +227,322 @@ app.post(
       console.error('Send activation email failed:', err);
       return res.status(500).json({ error: 'Unable to send activation email.' });
     }
+  }
+);
+
+function generateActivationCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.randomBytes(8);
+  const raw = Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
+  return `${raw.slice(0, 4)}-${raw.slice(4)}`;
+}
+
+async function sha256(value: string): Promise<string> {
+  return crypto.createHash('sha256').update(value).digest('hex');
+}
+
+app.post(
+  '/api/admin/users',
+  requireAuth,
+  requireRole('SUPER_ADMIN', 'TRAINING_ADMIN'),
+  notifyRateLimiter,
+  async (req: AuthRequest, res) => {
+    const schema = z.object({
+      fullName: z.string().trim().min(2).max(140),
+      email: z.string().trim().toLowerCase().email(),
+      username: z.string().trim().min(3).max(80),
+      role: z.enum(['STAFF', 'TRAINER', 'MANAGEMENT', 'TRAINING_ADMIN', 'SUPER_ADMIN']),
+      departmentId: z.string().max(128).nullable().optional(),
+      departmentName: z.string().max(120).nullable().optional(),
+      employeeCode: z.string().max(40).nullable().optional(),
+      jobTitle: z.string().max(120).nullable().optional(),
+      station: z.string().max(120).nullable().optional(),
+      specialization: z.string().max(200).nullable().optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid staff account parameters.' });
+    if (req.authUser!.role === 'TRAINING_ADMIN' && !['STAFF', 'TRAINER'].includes(parsed.data.role)) {
+      return res.status(403).json({ error: 'Training Administrators may only provision Staff or Trainer accounts.' });
+    }
+
+    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      return res.status(503).json({ error: 'SUPABASE_SERVICE_ROLE_KEY is required for administrator account provisioning.' });
+    }
+
+    const inviteId = `inv-${crypto.randomUUID()}`;
+    const code = generateActivationCode();
+    const expiresAtMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
+    const appBaseUrl = String(process.env.APP_BASE_URL || process.env.PUBLIC_PORTAL_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+
+    const { data: existing } = await supabase
+      .from('users')
+      .select('id')
+      .eq('email', parsed.data.email)
+      .maybeSingle();
+    if (existing) return res.status(409).json({ error: 'An account already exists for this email address.' });
+
+    const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
+      type: 'invite',
+      email: parsed.data.email,
+      options: { redirectTo: `${appBaseUrl}/activate/${encodeURIComponent(code)}` },
+    });
+    if (linkError || !linkData?.properties?.action_link) {
+      return res.status(502).json({ error: linkError?.message || 'Unable to generate a secure Supabase invitation link.' });
+    }
+
+    const inviteRow = {
+      id: inviteId,
+      email: parsed.data.email,
+      username: parsed.data.username,
+      full_name: parsed.data.fullName,
+      role: parsed.data.role,
+      department_id: parsed.data.departmentId || null,
+      department_name: parsed.data.departmentName || null,
+      employee_code: parsed.data.employeeCode || null,
+      job_title: parsed.data.jobTitle || null,
+      station: parsed.data.station || null,
+      specialization: parsed.data.specialization || null,
+      short_code_hash: await sha256(code.replace(/-/g, '').toUpperCase()),
+      status: 'pending',
+      expires_at_ms: expiresAtMs,
+      created_by_uid: req.authUser!.uid,
+    };
+    const { error: inviteInsertError } = await supabase.from('invites').insert(inviteRow);
+    if (inviteInsertError) return res.status(500).json({ error: 'Unable to save the staff invitation record.' });
+
+    const profileRow = {
+      id: inviteId,
+      uid: null,
+      invite_id: inviteId,
+      email: parsed.data.email,
+      username: parsed.data.username,
+      full_name: parsed.data.fullName,
+      role: parsed.data.role,
+      status: 'invited',
+      department_id: parsed.data.departmentId || null,
+      department_name: parsed.data.departmentName || null,
+      employee_code: parsed.data.employeeCode || null,
+      job_title: parsed.data.jobTitle || null,
+      station: parsed.data.station || null,
+      specialization: parsed.data.specialization || null,
+    };
+    await supabase.from('users').insert(profileRow);
+
+    const subject = 'Aviance Ghana — Staff Portal Invitation';
+    const rendered = buildBrandedEmail({
+      subject,
+      heading: 'Activate Your Training Portal Account',
+      recipientName: parsed.data.fullName,
+      bodyParagraphs: [
+        'You have been provisioned for authorised access to the Aviance Ghana Staff Training & Development Portal.',
+        'Use the secure activation link below. The link and account activation code are time-limited.',
+      ],
+      highlightLabel: 'Activation Code',
+      highlightValue: code,
+      ctaLabel: 'Activate Account',
+      ctaUrl: linkData.properties.action_link,
+      footerNote: 'This invitation expires in 7 days. It can only be used by authorised staff.',
+      priority: 'high',
+    });
+    const sendResult = await sendTransactionalEmail({
+      toEmail: parsed.data.email,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    });
+
+    getNotificationEngine().recordImmediateEmailDelivery({
+      eventType: 'staff_invitation',
+      recipientUid: inviteId,
+      recipientEmail: parsed.data.email,
+      recipientName: parsed.data.fullName,
+      subject: rendered.subject,
+      provider: sendResult.provider,
+      status: sendResult.ok ? 'sent' : 'failed',
+      messageId: sendResult.messageId,
+      error: sendResult.error,
+    });
+
+    if (!sendResult.ok) {
+      return res.status(sendResult.provider === 'unconfigured' ? 400 : 502).json({
+        error: sendResult.error || 'Staff invitation could not be emailed.',
+      });
+    }
+
+    return res.status(201).json({
+      profile: { inviteId, ...profileRow },
+      activationCode: code,
+      activationLink: `/activate/${encodeURIComponent(code)}`,
+      activationUrl: `${appBaseUrl}/activate/${encodeURIComponent(code)}`,
+      devActivationUrl: `${appBaseUrl}/activate/${encodeURIComponent(code)}`,
+      sharedUrlLive: true,
+      emailSent: true,
+      provider: sendResult.provider,
+      messageId: sendResult.messageId,
+    });
+  }
+);
+
+app.post(
+  '/api/admin/users/:userId/reinvite',
+  requireAuth,
+  requireRole('SUPER_ADMIN', 'TRAINING_ADMIN'),
+  notifyRateLimiter,
+  async (req: AuthRequest, res) => {
+    const userId = decodeURIComponent(req.params.userId);
+    const { data: profile } = await supabase
+      .from('users')
+      .select('*')
+      .or(`id.eq.${userId},invite_id.eq.${userId}`)
+      .maybeSingle();
+    if (!profile?.invite_id && !profile?.id) return res.status(404).json({ error: 'Pending invitation not found.' });
+
+    const inviteId = String(profile.invite_id || profile.id);
+    const { data: invite } = await supabase.from('invites').select('*').eq('id', inviteId).maybeSingle();
+    if (!invite) return res.status(404).json({ error: 'Pending invitation not found.' });
+
+    const code = generateActivationCode();
+    const expiresAtMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
+    const appBaseUrl = String(process.env.APP_BASE_URL || process.env.PUBLIC_PORTAL_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+    const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
+      type: 'invite',
+      email: String(invite.email),
+      options: { redirectTo: `${appBaseUrl}/activate/${encodeURIComponent(code)}` },
+    });
+    if (linkError || !linkData?.properties?.action_link) {
+      return res.status(502).json({ error: linkError?.message || 'Unable to generate a secure invitation link.' });
+    }
+
+    await supabase.from('invites').update({
+      short_code_hash: await sha256(code.replace(/-/g, '').toUpperCase()),
+      expires_at_ms: expiresAtMs,
+      status: 'pending',
+      updated_at: new Date().toISOString(),
+    }).eq('id', inviteId);
+
+    const rendered = buildBrandedEmail({
+      subject: 'Aviance Ghana — Staff Invitation Reminder',
+      heading: 'Activate Your Training Portal Account',
+      recipientName: String(invite.full_name || profile.full_name || 'Colleague'),
+      bodyParagraphs: [
+        'A new secure invitation has been generated for your Aviance Ghana Training Portal account.',
+        'The previous activation code should no longer be used.',
+      ],
+      highlightLabel: 'New Activation Code',
+      highlightValue: code,
+      ctaLabel: 'Activate Account',
+      ctaUrl: linkData.properties.action_link,
+      footerNote: 'This invitation expires in 7 days.',
+      priority: 'high',
+    });
+    const sendResult = await sendTransactionalEmail({
+      toEmail: String(invite.email),
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+    });
+    if (!sendResult.ok) return res.status(sendResult.provider === 'unconfigured' ? 400 : 502).json({ error: sendResult.error || 'Unable to send reinvitation.' });
+
+    return res.json({
+      recipientName: invite.full_name || profile.full_name,
+      recipientEmail: invite.email,
+      activationCode: code,
+      activationLink: `/activate/${encodeURIComponent(code)}`,
+      activationUrl: `${appBaseUrl}/activate/${encodeURIComponent(code)}`,
+      devActivationUrl: `${appBaseUrl}/activate/${encodeURIComponent(code)}`,
+      sharedUrlLive: true,
+      provider: sendResult.provider,
+    });
+  }
+);
+
+app.get(
+  '/api/admin/users',
+  requireAuth,
+  requireRole('SUPER_ADMIN', 'TRAINING_ADMIN'),
+  async (req: AuthRequest, res) => {
+    let query = supabase.from('users').select('*').order('created_at', { ascending: false });
+    const { data, error } = await query;
+    if (error) return res.status(500).json({ error: 'Unable to load the staff directory.' });
+    const items = (data || []).filter((user: any) =>
+      req.authUser!.role === 'SUPER_ADMIN' || ['STAFF', 'TRAINER'].includes(String(user.role))
+    );
+    return res.json(items);
+  }
+);
+
+app.patch(
+  '/api/admin/users/:userId',
+  requireAuth,
+  requireRole('SUPER_ADMIN', 'TRAINING_ADMIN'),
+  async (req: AuthRequest, res) => {
+    const userId = decodeURIComponent(req.params.userId);
+    const schema = z.object({
+      status: z.enum(['active', 'invited', 'suspended']).optional(),
+      role: z.enum(['STAFF', 'TRAINER', 'MANAGEMENT', 'TRAINING_ADMIN', 'SUPER_ADMIN']).optional(),
+      fullName: z.string().trim().min(2).max(140).optional(),
+    });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Invalid account update.' });
+    if (req.authUser!.role === 'TRAINING_ADMIN' && parsed.data.role && !['STAFF', 'TRAINER'].includes(parsed.data.role)) {
+      return res.status(403).json({ error: 'Training Administrators may not change privileged roles.' });
+    }
+
+    const update: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (parsed.data.status) update.status = parsed.data.status;
+    if (parsed.data.role) update.role = parsed.data.role;
+    if (parsed.data.fullName) update.full_name = parsed.data.fullName;
+    const { error } = await supabase.from('users').update(update).or(`id.eq.${userId},uid.eq.${userId}`);
+    if (error) return res.status(500).json({ error: 'Unable to update the account.' });
+    return res.json({ ok: true });
+  }
+);
+
+app.post(
+  '/api/auth/password-reset/request',
+  testDispatchLimiter,
+  async (req: AuthRequest, res) => {
+    const schema = z.object({ email: z.string().trim().toLowerCase().email() });
+    const parsed = schema.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: 'Enter a valid email address.' });
+
+    const appBaseUrl = String(process.env.APP_BASE_URL || process.env.PUBLIC_PORTAL_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+    const { data: profile } = await supabase
+      .from('users')
+      .select('id,email,full_name,status')
+      .eq('email', parsed.data.email)
+      .maybeSingle();
+
+    if (profile && String(profile.status).toLowerCase() !== 'suspended') {
+      const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
+        type: 'recovery',
+        email: parsed.data.email,
+        options: { redirectTo: `${appBaseUrl}/reset-password` },
+      });
+      if (!linkError && linkData?.properties?.action_link) {
+        const rendered = buildBrandedEmail({
+          subject: 'Aviance Ghana — Password Reset',
+          heading: 'Reset Your Password',
+          recipientName: String(profile.full_name || 'Colleague'),
+          bodyParagraphs: [
+            'A secure password reset was requested for your Aviance Ghana Training Portal account.',
+            'Use the button below to continue. If you did not request this reset, you can ignore this email.',
+          ],
+          ctaLabel: 'Reset Password',
+          ctaUrl: linkData.properties.action_link,
+          footerNote: 'This password reset link is time-limited and can only be used once.',
+          priority: 'high',
+        });
+        await sendTransactionalEmail({
+          toEmail: parsed.data.email,
+          subject: rendered.subject,
+          html: rendered.html,
+          text: rendered.text,
+        });
+      }
+    }
+
+    return res.json({ ok: true, message: 'If an eligible account exists, a password reset link has been sent.' });
   }
 );
 

@@ -1,6 +1,9 @@
 import { doc, getDoc, serverTimestamp, writeBatch, db, handleFirestoreError, OperationType } from './supabaseAdapter.ts';
 
-export const BOOTSTRAP_SUPER_ADMIN_EMAIL = 'korantengabrahamagyei@gmail.com';
+export const BOOTSTRAP_SUPER_ADMIN_EMAIL =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_BOOTSTRAP_SUPER_ADMIN_EMAIL
+    ? String(import.meta.env.VITE_BOOTSTRAP_SUPER_ADMIN_EMAIL).trim().toLowerCase()
+    : 'korantengabrahamagyei@gmail.com');
 
 export const DEFAULT_BRANDING = {
   companyName: 'Aviance Ghana Limited',

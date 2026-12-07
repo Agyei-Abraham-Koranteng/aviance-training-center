@@ -21,7 +21,9 @@ export interface AuthRequest extends Request {
   authUser?: AuthenticatedUser;
 }
 
-const BOOTSTRAP_SUPER_ADMIN_EMAIL = 'korantengabrahamagyei@gmail.com';
+const BOOTSTRAP_SUPER_ADMIN_EMAIL = String(
+  process.env.BOOTSTRAP_SUPER_ADMIN_EMAIL || 'korantengabrahamagyei@gmail.com'
+).trim().toLowerCase();
 
 export async function resolveBearerToken(token: string): Promise<AuthenticatedUser | null> {
   try {

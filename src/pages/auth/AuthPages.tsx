@@ -6,7 +6,8 @@ import { motion } from 'motion/react';
 import { AvianceLogo } from '../../components/AvianceLogo.tsx';
 import { useAuth } from '../../context/AuthContext.tsx';
 import { usePublicData } from '../../context/PublicDataContext.tsx';
-import { auth } from '../../lib/supabaseAdapter.ts';
+import { auth, supabase } from '../../lib/supabaseAdapter.ts';
+import { apiFetch } from '../../lib/api.ts';
 import { Button, Card, Input } from '../../components/ui/Primitives.tsx';
 
 const AuthSplitBrandPanel: React.FC<{ logoUrl?: string | null; companyName?: string }> = ({
@@ -398,6 +399,26 @@ export const ActivateAccountPage: React.FC = () => {
 
 export const ForgotPasswordPage: React.FC = () => {
   const { data: pubData } = usePublicData();
+  const [email, setEmail] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSubmitting(true);
+    try {
+      await apiFetch('/api/auth/password-reset/request', {
+        method: 'POST',
+        body: JSON.stringify({ email }),
+      });
+      setSubmitted(true);
+    } catch (error: any) {
+      toast.error(error?.message || 'Unable to request a password reset.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-[var(--aviance-bg)]">
       <AuthSplitBrandPanel logoUrl={pubData?.branding?.logoUrl} companyName={pubData?.branding?.companyName || 'Aviance Ghana'} />
@@ -408,12 +429,29 @@ export const ForgotPasswordPage: React.FC = () => {
           </div>
           <div>
             <p className="text-xs font-semibold uppercase tracking-wider text-[var(--aviance-cyan)]">Account Recovery</p>
-            <h1 className="text-2xl font-bold font-display text-[var(--aviance-navy)] mt-1">Google SSO Recovery</h1>
+            <h1 className="text-2xl font-bold font-display text-[var(--aviance-navy)] mt-1">Password Recovery</h1>
           </div>
           <Card className="p-6 sm:p-8 space-y-4">
-            <p className="text-sm text-slate-600 leading-relaxed">
-              Portal access uses Google Single Sign-On. Use your Google Account recovery flow if needed, or contact an Aviance Ghana Training Administrator to issue a fresh activation code.
-            </p>
+            {submitted ? (
+              <p className="text-sm text-slate-600 leading-relaxed">
+                If an eligible account exists, a password reset link has been sent. Check your inbox and follow the secure link.
+              </p>
+            ) : (
+              <form onSubmit={submit} className="space-y-4">
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  Enter your Aviance staff email address. Eligible accounts will receive a time-limited reset link.
+                </p>
+                <Input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="staff@avianceghana.com"
+                  autoComplete="email"
+                />
+                <Button type="submit" loading={submitting}>Send Reset Link</Button>
+              </form>
+            )}
             <div className="text-center pt-2 border-t border-slate-100">
               <Link to="/portal-access" className="text-xs font-semibold text-[var(--aviance-blue)] hover:underline">
                 Return to Portal Sign In
@@ -426,4 +464,52 @@ export const ForgotPasswordPage: React.FC = () => {
   );
 };
 
-export const ResetPasswordPage: React.FC = () => <ForgotPasswordPage />;
+export const ResetPasswordPage: React.FC = () => {
+  const { data: pubData } = usePublicData();
+  const navigate = useNavigate();
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (password !== confirmPassword) {
+      toast.error('Passwords do not match.');
+      return;
+    }
+    if (password.length < 8) {
+      toast.error('Use a password with at least 8 characters.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { error } = await supabase.auth.updateUser({ password });
+      if (error) throw error;
+      toast.success('Password updated. Please sign in.');
+      navigate('/portal-access');
+    } catch (error: any) {
+      toast.error(error?.message || 'This recovery link is invalid or has expired.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-12 bg-[var(--aviance-bg)]">
+      <AuthSplitBrandPanel logoUrl={pubData?.branding?.logoUrl} companyName={pubData?.branding?.companyName || 'Aviance Ghana'} />
+      <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-center py-10 px-4 sm:px-8 lg:px-12">
+        <div className="max-w-md w-full mx-auto space-y-6">
+          <AvianceLogo logoUrl={pubData?.branding?.logoUrl} companyName={pubData?.branding?.companyName || 'Aviance Ghana'} />
+          <Card className="p-6 sm:p-8">
+            <h1 className="text-2xl font-bold text-[var(--aviance-navy)] mb-2">Set a New Password</h1>
+            <form onSubmit={submit} className="space-y-4">
+              <Input type="password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="New password" autoComplete="new-password" />
+              <Input type="password" required value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Confirm password" autoComplete="new-password" />
+              <Button type="submit" loading={submitting}>Update Password</Button>
+            </form>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+};

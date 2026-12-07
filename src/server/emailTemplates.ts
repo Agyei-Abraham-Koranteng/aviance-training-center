@@ -113,7 +113,7 @@ export function buildBrandedEmail(payload: EmailTemplatePayload): {
 
   const footerNote = escapeHtml(
     payload.footerNote ||
-      'Aviance Ghana Limited · Kotoka International Airport, Accra · Stations: Accra, Kumasi, Tamale · Timezone: Africa/Accra (GMT)'
+      'Aviance Ghana Training & Development Portal · Timezone: Africa/Accra (GMT)'
   );
   const unsubscribeHtml = payload.unsubscribeHint
     ? `<p style="margin:8px 0 0;font-size:11px;color:#64748B;">${escapeHtml(payload.unsubscribeHint)}</p>`
@@ -169,7 +169,7 @@ export function buildBrandedEmail(payload: EmailTemplatePayload): {
   if (payload.ctaUrl && isSafeHttpUrl(payload.ctaUrl)) {
     textLines.push('', `${payload.ctaLabel || 'Open Portal'}: ${payload.ctaUrl}`);
   }
-  textLines.push('', '---', payload.footerNote || 'Aviance Ghana Limited · Training & Development Portal (Africa/Accra)');
+  textLines.push('', '---', payload.footerNote || 'Aviance Ghana Training & Development Portal (Africa/Accra)');
 
   return {
     subject: payload.subject,
@@ -204,8 +204,12 @@ function getSmtpTransporter(): Transporter | null {
 export function getEmailProviderConfiguration() {
   const resendKey = String(process.env.RESEND_API_KEY || '').trim();
   const smtpHost = String(process.env.SMTP_HOST || '').trim();
-  const fromEmail = String(process.env.EMAIL_FROM || 'Aviance Ghana Training <training@avianceghana.com>').trim();
-  const replyTo = String(process.env.EMAIL_REPLY_TO || 'training@avianceghana.com').trim();
+  const configuredFrom = String(process.env.EMAIL_FROM || 'onboarding@resend.dev').trim();
+  const fromName = String(process.env.EMAIL_FROM_NAME || 'Aviance Ghana Training').trim();
+  const fromEmail = configuredFrom.includes('<')
+    ? configuredFrom
+    : `${fromName} <${configuredFrom}>`;
+  const replyTo = String(process.env.EMAIL_REPLY_TO || '').trim() || undefined;
   const explicitProvider = String(process.env.EMAIL_PROVIDER || '').trim().toLowerCase();
 
   let activeProvider: 'resend' | 'smtp' | 'unconfigured' = 'unconfigured';

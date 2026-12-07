@@ -30,7 +30,9 @@ export class ApiError extends Error {
 const EXPRESS_BACKEND_PATHS = new Set([
   '/api/admin/upload',
   '/api/profile/avatar',
+  '/api/admin/users',
   '/api/admin/users/send-activation-email',
+  '/api/auth/password-reset/request',
   '/api/health',
 ]);
 
@@ -39,6 +41,8 @@ function isExpressBackendPath(pathname: string): boolean {
     EXPRESS_BACKEND_PATHS.has(pathname) ||
     pathname.startsWith('/api/push/') ||
     pathname.startsWith('/api/notify/') ||
+    /^\/api\/admin\/users\/[^/]+\/reinvite$/.test(pathname) ||
+    /^\/api\/admin\/users\/[^/]+$/.test(pathname) ||
     pathname.startsWith('/api/webhooks/')
   );
 }

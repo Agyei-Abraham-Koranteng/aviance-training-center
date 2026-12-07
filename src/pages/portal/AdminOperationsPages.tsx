@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '../../context/AuthContext.tsx';
-import { apiFetch, formatAccraDate, formatAccraDateTime, generateCertificatePdf } from '../../lib/api.ts';
+import { ApiError, apiFetch, formatAccraDate, formatAccraDateTime, generateCertificatePdf } from '../../lib/api.ts';
 import {
   Button,
   Card,
@@ -227,6 +227,35 @@ export const UsersAndStaffPage: React.FC = () => {
     }
   };
 
+  const sendActivationEmail = (
+    payload: { toEmail: string; recipientName: string; activationCode: string; activationUrl: string },
+    accessToken: string | null
+  ) => apiFetch<{ provider: string }>('/api/admin/users/send-activation-email', {
+    method: 'POST',
+    headers: accessToken ? { 'X-Gmail-Token': accessToken } : undefined,
+    body: JSON.stringify(payload),
+  });
+
+  const sendActivationEmailWithFallback = async (
+    payload: { toEmail: string; recipientName: string; activationCode: string; activationUrl: string },
+    getAccessToken: () => string | null,
+    setAccessToken: (token: string) => void
+  ) => {
+    try {
+      return await sendActivationEmail(payload, getAccessToken());
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.code !== 'EMAIL_PROVIDER_UNCONFIGURED' || getAccessToken()) {
+        throw error;
+      }
+
+      toast.info('No server email provider is configured. Connect a Gmail sender to continue.');
+      const { accessToken, email: senderEmail } = await connectGmailSender();
+      setAccessToken(accessToken);
+      toast.success(`Gmail sender connected: ${senderEmail}`);
+      return sendActivationEmail(payload, accessToken);
+    }
+  };
+
   const { data: users = [], isLoading } = useQuery<any[]>({
     queryKey: ['admin-users'],
     queryFn: () => apiFetch('/api/admin/users'),
@@ -297,16 +326,17 @@ export const UsersAndStaffPage: React.FC = () => {
     setSendingEmail(true);
     try {
       const chosenUrl = activationResult.useDevLink ? activationResult.devLink : activationResult.link;
-      const result = await apiFetch<{ provider: string }>('/api/admin/users/send-activation-email', {
-        method: 'POST',
-        headers: gmailAccessToken ? { 'X-Gmail-Token': gmailAccessToken } : undefined,
-        body: JSON.stringify({
+      let accessToken = gmailAccessToken;
+      const result = await sendActivationEmailWithFallback(
+        {
           toEmail: activationResult.email,
           recipientName: activationResult.fullName,
           activationCode: activationResult.code,
           activationUrl: chosenUrl,
-        }),
-      });
+        },
+        () => accessToken,
+        (token) => { accessToken = token; }
+      );
       setActivationResult((prev) => (
         prev ? { ...prev, emailSent: true, emailProvider: result.provider } : null
       ));
@@ -358,17 +388,18 @@ export const UsersAndStaffPage: React.FC = () => {
     setSendingBulkEmails(true);
     try {
       let sent = 0;
+      let accessToken = gmailAccessToken;
       for (const item of csvReport.created) {
-        await apiFetch('/api/admin/users/send-activation-email', {
-          method: 'POST',
-          headers: gmailAccessToken ? { 'X-Gmail-Token': gmailAccessToken } : undefined,
-          body: JSON.stringify({
+        await sendActivationEmailWithFallback(
+          {
             toEmail: item.email,
             recipientName: item.fullName || item.email,
             activationCode: item.activationCode,
             activationUrl: resolveClientActivationUrl(item),
-          }),
-        });
+          },
+          () => accessToken,
+          (token) => { accessToken = token; }
+        );
         sent += 1;
       }
       setConfirmBulkOpen(false);

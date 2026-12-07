@@ -19,9 +19,11 @@ export function setFirebaseTokenResolver(fn: (() => Promise<string | null>) | nu
 
 export class ApiError extends Error {
   status: number;
-  constructor(message: string, status: number) {
+  code?: string;
+  constructor(message: string, status: number, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -83,11 +85,13 @@ export async function apiFetch<T = unknown>(
   const contentType = res.headers.get('content-type') || '';
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
+    let code: string | undefined;
     if (contentType.includes('application/json')) {
-      const data = await res.json().catch(() => ({}));
+      const data = await res.json().catch(() => ({})) as { error?: string; message?: string; code?: string };
       message = data.error || data.message || message;
+      code = data.code;
     }
-    throw new ApiError(message, res.status);
+    throw new ApiError(message, res.status, code);
   }
 
   if (contentType.includes('application/json')) {

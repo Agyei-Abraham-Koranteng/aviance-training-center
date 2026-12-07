@@ -38,7 +38,10 @@ export default async function handler(req: Request, res: Response) {
         sendResult.provider === 'unconfigured'
           ? 'Email delivery is not configured. Set up a server email provider or connect a Gmail sender.'
           : sendResult.error || 'Unable to send activation email.';
-      return res.status(status).json({ error });
+      return res.status(status).json({
+        error,
+        ...(sendResult.provider === 'unconfigured' ? { code: 'EMAIL_PROVIDER_UNCONFIGURED' } : {}),
+      });
     }
 
     return res.status(200).json({

@@ -45,7 +45,7 @@ try {
   assert.match(String(requests[0].body.text), /https:\/\/aviance-training-center\.vercel\.app\/activate\?code=ABCD-1234/);
 
   process.env.EMAIL_PROVIDER = 'gmail';
-  delete process.env.RESEND_API_KEY;
+  process.env.RESEND_API_KEY = 'test-resend-key';
   delete process.env.SMTP_HOST;
   requests.length = 0;
   const gmailResult = await dispatchActivationEmail({

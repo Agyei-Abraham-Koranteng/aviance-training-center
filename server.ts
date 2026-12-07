@@ -344,11 +344,13 @@ app.post(
       footerNote: 'This invitation expires in 7 days. It can only be used by authorised staff.',
       priority: 'high',
     });
+    const gmailAccessToken = String(req.headers['x-gmail-token'] || '').trim() || null;
     const sendResult = await sendTransactionalEmail({
       toEmail: parsed.data.email,
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      gmailAccessToken,
     });
 
     getNotificationEngine().recordImmediateEmailDelivery({
@@ -363,12 +365,6 @@ app.post(
       error: sendResult.error,
     });
 
-    if (!sendResult.ok) {
-      return res.status(sendResult.provider === 'unconfigured' ? 400 : 502).json({
-        error: sendResult.error || 'Staff invitation could not be emailed.',
-      });
-    }
-
     return res.status(201).json({
       profile: { inviteId, ...profileRow },
       activationCode: code,
@@ -376,7 +372,8 @@ app.post(
       activationUrl: `${appBaseUrl}/activate/${encodeURIComponent(code)}`,
       devActivationUrl: `${appBaseUrl}/activate/${encodeURIComponent(code)}`,
       sharedUrlLive: true,
-      emailSent: true,
+      emailSent: sendResult.ok,
+      emailError: sendResult.ok ? null : sendResult.error,
       provider: sendResult.provider,
       messageId: sendResult.messageId,
     });
@@ -435,13 +432,14 @@ app.post(
       footerNote: 'This invitation expires in 7 days.',
       priority: 'high',
     });
+    const gmailAccessToken = String(req.headers['x-gmail-token'] || '').trim() || null;
     const sendResult = await sendTransactionalEmail({
       toEmail: String(invite.email),
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
+      gmailAccessToken,
     });
-    if (!sendResult.ok) return res.status(sendResult.provider === 'unconfigured' ? 400 : 502).json({ error: sendResult.error || 'Unable to send reinvitation.' });
 
     return res.json({
       recipientName: invite.full_name || profile.full_name,
@@ -451,6 +449,8 @@ app.post(
       activationUrl: `${appBaseUrl}/activate/${encodeURIComponent(code)}`,
       devActivationUrl: `${appBaseUrl}/activate/${encodeURIComponent(code)}`,
       sharedUrlLive: true,
+      emailSent: sendResult.ok,
+      emailError: sendResult.ok ? null : sendResult.error,
       provider: sendResult.provider,
     });
   }

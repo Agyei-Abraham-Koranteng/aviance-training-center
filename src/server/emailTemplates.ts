@@ -373,6 +373,6 @@ export async function sendTransactionalEmail(params: {
     ok: false,
     provider: 'unconfigured',
     status: 'failed',
-    error: 'Transactional email provider not configured (set RESEND_API_KEY or SMTP_HOST).',
+    error: 'Transactional email provider not configured (set RESEND_API_KEY/SMTP_HOST or connect a Gmail sender).',
   };
 }

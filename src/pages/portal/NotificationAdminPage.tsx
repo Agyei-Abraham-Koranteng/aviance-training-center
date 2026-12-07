@@ -542,7 +542,7 @@ export const NotificationAdminPage: React.FC = () => {
               </div>
               {provider.activeProvider === 'unconfigured' && !gmailAccessToken && (
                 <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
-                  <span>No RESEND_API_KEY/SMTP_HOST configured. Connect Gmail Sender for activation and test emails:</span>
+                  <span>No server email provider is active. Connect the Super Admin Gmail sender for email delivery:</span>
                   <Button size="sm" variant="outline" onClick={() => void handleConnectGmailSender()}>
                     Connect Gmail Sender
                   </Button>

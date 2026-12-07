@@ -199,6 +199,7 @@ export const UsersAndStaffPage: React.FC = () => {
     token: string;
     emailSent?: boolean;
     emailProvider?: string;
+    emailError?: string | null;
   } | null>(null);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [sendingBulkEmails, setSendingBulkEmails] = useState(false);
@@ -284,6 +285,7 @@ export const UsersAndStaffPage: React.FC = () => {
     try {
       const res = await apiFetch<any>('/api/admin/users', {
         method: 'POST',
+        headers: gmailAccessToken ? { 'X-Gmail-Token': gmailAccessToken } : undefined,
         body: JSON.stringify({
           fullName,
           email,
@@ -296,7 +298,11 @@ export const UsersAndStaffPage: React.FC = () => {
           specialization: specialization || undefined,
         }),
       });
-      toast.success('Account provisioned and activation code generated.');
+      if (res.emailSent) {
+        toast.success(`Account provisioned and activation email sent via ${res.provider}.`);
+      } else {
+        toast.info('Account provisioned. Connect the Super Admin Gmail sender to send the activation email.');
+      }
       setCreateOpen(false);
       setActivationResult({
         fullName: res.profile.fullName,
@@ -307,7 +313,9 @@ export const UsersAndStaffPage: React.FC = () => {
         sharedUrlLive: res.sharedUrlLive ?? true,
         useDevLink: false,
         token: res.activationToken,
-        emailSent: false,
+        emailSent: Boolean(res.emailSent),
+        emailProvider: res.provider,
+        emailError: res.emailError,
       });
       setFullName('');
       setEmail('');
@@ -366,6 +374,7 @@ export const UsersAndStaffPage: React.FC = () => {
     try {
       const res = await apiFetch<any>(`/api/admin/users/${target.id}/reinvite`, {
         method: 'POST',
+        headers: gmailAccessToken ? { 'X-Gmail-Token': gmailAccessToken } : undefined,
       });
       setActivationResult({
         fullName: res.recipientName || target.fullName,
@@ -376,7 +385,9 @@ export const UsersAndStaffPage: React.FC = () => {
         sharedUrlLive: res.sharedUrlLive ?? true,
         useDevLink: false,
         token: res.activationToken,
-        emailSent: false,
+        emailSent: Boolean(res.emailSent),
+        emailProvider: res.provider,
+        emailError: res.emailError,
       });
     } catch (err: any) {
       toast.error(err.message || 'Unable to issue activation link.');
@@ -802,8 +813,11 @@ export const UsersAndStaffPage: React.FC = () => {
               <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                 <p className="font-semibold text-[var(--aviance-navy)]">Email Dispatch Confirmation</p>
                 <p className="text-slate-600">
-                  The activation code and selected link will be sent directly to {activationResult.email}. A configured email service or connected Gmail sender is required.
+                  The activation code and selected link will be sent directly to {activationResult.email}. Connect the Super Admin Gmail sender if prompted.
                 </p>
+                {activationResult.emailError && (
+                  <p className="text-rose-700 text-sm">Automatic email delivery failed: {activationResult.emailError}</p>
+                )}
               </div>
             )}
 

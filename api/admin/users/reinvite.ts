@@ -88,7 +88,7 @@ export default async function handler(req: Request, res: Response) {
     const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
       type: 'magiclink',
       email: String(invite.email),
-      options: { redirectTo: activationUrl },
+      options: { redirectTo: `${activationUrl}?activationAccountSelected=1` },
     });
     if (linkError || !linkData?.properties?.action_link) {
       console.error('Unable to generate an activation sign-in link:', linkError);

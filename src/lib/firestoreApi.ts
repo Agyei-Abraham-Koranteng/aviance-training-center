@@ -778,7 +778,7 @@ export async function handleFirestoreApiRequest<T = unknown>(
 
     if (!matchDoc) {
       throw new FirestoreApiError(
-        `No matching pending invitation found for ${emailLower} with that activation code. Verify the code and ensure you signed in with the invited Google email.`,
+        `No pending invitation matches this code for the currently signed-in Google account (${emailLower}). Choose the Google account the invitation was sent to, then retry.`,
         400
       );
     }

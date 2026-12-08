@@ -102,10 +102,12 @@ export default async function handler(req: Request, res: Response) {
     const code = generateActivationCode();
     const expiresAtMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
     const appBaseUrl = resolveBasePortalOrigin();
+    const activationLink = `/activate/${encodeURIComponent(code)}`;
+    const activationUrl = `${appBaseUrl}${activationLink}`;
     const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
       type: 'invite',
       email: parsed.data.email,
-      options: { redirectTo: `${appBaseUrl}/activate/${encodeURIComponent(code)}` },
+      options: { redirectTo: `${activationUrl}?activationAccountSelected=1` },
     });
     const authAccountAlreadyExists =
       linkError?.code === 'email_exists' || /already registered/i.test(linkError?.message || '');
@@ -114,8 +116,6 @@ export default async function handler(req: Request, res: Response) {
         error: linkError?.message || 'Unable to generate a secure Supabase invitation link.',
       });
     }
-    const activationLink = `/activate/${encodeURIComponent(code)}`;
-    const activationUrl = `${appBaseUrl}${activationLink}`;
     const activationEmailUrl = authAccountAlreadyExists
       ? activationUrl
       : linkData?.properties?.action_link;

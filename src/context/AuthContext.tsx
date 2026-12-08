@@ -357,13 +357,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           Boolean(options?.forceAccountSelect && !options?.useCurrentSession);
 
         if (needsOAuth) {
-          const safeTarget = options?.redirectTo && options.redirectTo.startsWith('/portal')
-            ? `&redirect=${encodeURIComponent(options.redirectTo)}`
-            : '';
+          const callbackParams = new URLSearchParams({
+            code: normalizedInput,
+            activationAccountSelected: '1',
+          });
+          if (options?.redirectTo && options.redirectTo.startsWith('/portal')) {
+            callbackParams.set('redirect', options.redirectTo);
+          }
           const { error } = await supabase.auth.signInWithOAuth({
             provider: 'google',
             options: {
-              redirectTo: `${window.location.origin}/activate?code=${encodeURIComponent(normalizedInput)}${safeTarget}`,
+              redirectTo: `${window.location.origin}/activate?${callbackParams.toString()}`,
               queryParams: { prompt: 'select_account' },
             },
           });

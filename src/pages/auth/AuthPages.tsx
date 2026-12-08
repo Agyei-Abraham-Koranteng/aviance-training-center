@@ -248,15 +248,18 @@ export const ActivateAccountPage: React.FC = () => {
   const navigate = useNavigate();
 
   const urlCode = extractActivationCodeFromLocation(params, codeParam, location.hash);
+  const accountSelectionCompleted = params.get('activationAccountSelected') === '1';
   const [code, setCode] = useState(urlCode);
   const [error, setError] = useState<string | null>(null);
   const [activatedSuccess, setActivatedSuccess] = useState(false);
+  const [accountMismatch, setAccountMismatch] = useState(false);
   const redirectTarget = getSafeRedirectTarget(params.get('redirect'));
 
   useEffect(() => {
     if (urlCode) {
       setCode(urlCode);
       setError(null);
+      setAccountMismatch(false);
     }
   }, [urlCode]);
 
@@ -275,7 +278,8 @@ export const ActivateAccountPage: React.FC = () => {
     try {
       const activatedUser = await activateInvitedAccountWithGoogle(cleanedCode, {
         useCurrentSession,
-        forceAccountSelect: Boolean(user && !useCurrentSession),
+        forceAccountSelect:
+          !useCurrentSession && (!accountSelectionCompleted || accountMismatch),
         redirectTo: redirectTarget,
       });
       if (activatedUser) {
@@ -285,6 +289,7 @@ export const ActivateAccountPage: React.FC = () => {
       }
     } catch (err: unknown) {
       const msg = formatAuthError(err, 'Account activation failed.');
+      setAccountMismatch(msg.toLowerCase().includes('no matching pending invitation'));
       setError(msg);
       toast.error(msg);
     }
@@ -325,17 +330,17 @@ export const ActivateAccountPage: React.FC = () => {
               </div>
             )}
 
-            {user && !activatedSuccess && (
+            {currentSignedInEmail && !activatedSuccess && (
               <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 space-y-2">
                 <p>
-                  You are currently signed in as <strong className="text-[var(--aviance-navy)]">{user.email}</strong>.
+                  This browser is signed in as <strong className="text-[var(--aviance-navy)]">{currentSignedInEmail}</strong>.
                 </p>
-                <div className="flex flex-wrap items-center gap-3">
+                <p>Activation codes only work with the Google account the invitation was sent to. Use the main button to choose that account if it is different.</p>
+                {user && (
                   <Link to={redirectTarget} className="font-semibold text-[var(--aviance-blue)] hover:underline">
                     Continue to Portal Workspace
                   </Link>
-                  <span className="text-slate-400">· Or verify below to activate a different invited Google account</span>
-                </div>
+                )}
               </div>
             )}
 
@@ -353,7 +358,10 @@ export const ActivateAccountPage: React.FC = () => {
                   id="activation-code-input"
                   required
                   value={code}
-                  onChange={(e) => setCode(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    setCode(e.target.value.toUpperCase());
+                    setAccountMismatch(false);
+                  }}
                   placeholder="Enter 8-character code (e.g. 9VQT-UENP)"
                   autoComplete="one-time-code"
                   className="font-mono text-sm tracking-wider uppercase"
@@ -362,7 +370,13 @@ export const ActivateAccountPage: React.FC = () => {
 
               <Button type="submit" loading={loading} className="w-full" size="lg">
                 <KeyRound className="w-4 h-4" />
-                <span>Verify Code &amp; Activate with Google</span>
+                <span>
+                  {accountMismatch
+                    ? 'Choose Invited Google Account & Retry'
+                    : accountSelectionCompleted
+                    ? 'Verify Code & Activate with Selected Account'
+                    : 'Choose Invited Google Account & Activate'}
+                </span>
               </Button>
 
               {currentSignedInEmail && !user && (

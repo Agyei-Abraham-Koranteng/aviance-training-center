@@ -273,6 +273,8 @@ app.post(
     const code = generateActivationCode();
     const expiresAtMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
     const appBaseUrl = resolveBasePortalOrigin();
+    const activationLink = `/activate/${encodeURIComponent(code)}`;
+    const activationUrl = `${appBaseUrl}${activationLink}`;
 
     const { data: existing } = await supabase
       .from('users')
@@ -284,15 +286,13 @@ app.post(
     const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
       type: 'invite',
       email: parsed.data.email,
-      options: { redirectTo: `${appBaseUrl}/activate/${encodeURIComponent(code)}` },
+      options: { redirectTo: `${activationUrl}?activationAccountSelected=1` },
     });
     const authAccountAlreadyExists =
       linkError?.code === 'email_exists' || /already registered/i.test(linkError?.message || '');
     if (linkError && !authAccountAlreadyExists) {
       return res.status(502).json({ error: linkError?.message || 'Unable to generate a secure Supabase invitation link.' });
     }
-    const activationLink = `/activate/${encodeURIComponent(code)}`;
-    const activationUrl = `${appBaseUrl}${activationLink}`;
     const activationEmailUrl = authAccountAlreadyExists
       ? activationUrl
       : linkData?.properties?.action_link;
@@ -412,10 +412,12 @@ app.post(
     const code = generateActivationCode();
     const expiresAtMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
     const appBaseUrl = resolveBasePortalOrigin();
+    const activationLink = `/activate/${encodeURIComponent(code)}`;
+    const activationUrl = `${appBaseUrl}${activationLink}`;
     const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
       type: 'magiclink',
       email: String(invite.email),
-      options: { redirectTo: `${appBaseUrl}/activate/${encodeURIComponent(code)}` },
+      options: { redirectTo: `${activationUrl}?activationAccountSelected=1` },
     });
     if (linkError || !linkData?.properties?.action_link) {
       return res.status(502).json({ error: linkError?.message || 'Unable to generate a secure invitation link.' });
@@ -456,9 +458,9 @@ app.post(
       recipientName: invite.full_name || profile.full_name,
       recipientEmail: invite.email,
       activationCode: code,
-      activationLink: `/activate/${encodeURIComponent(code)}`,
-      activationUrl: `${appBaseUrl}/activate/${encodeURIComponent(code)}`,
-      devActivationUrl: `${appBaseUrl}/activate/${encodeURIComponent(code)}`,
+      activationLink,
+      activationUrl,
+      devActivationUrl: activationUrl,
       sharedUrlLive: true,
       emailSent: sendResult.ok,
       emailError: sendResult.ok ? null : sendResult.error,

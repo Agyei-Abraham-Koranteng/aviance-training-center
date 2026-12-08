@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
 import { resolveBearerToken } from '../../../src/server/authMiddleware.ts';
 import { buildBrandedEmail, sendTransactionalEmail } from '../../../src/server/emailTemplates.ts';
+import { resolveBasePortalOrigin } from '../../../src/server/portalOrigin.ts';
 import { supabase } from '../../../src/server/supabaseClient.ts';
 
 function generateActivationCode(): string {
@@ -81,9 +82,7 @@ export default async function handler(req: Request, res: Response) {
 
     const code = generateActivationCode();
     const expiresAtMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
-    const appBaseUrl = String(
-      process.env.APP_BASE_URL || process.env.PUBLIC_PORTAL_URL || 'http://127.0.0.1:3000'
-    ).replace(/\/+$/, '');
+    const appBaseUrl = resolveBasePortalOrigin();
     const activationLink = `/activate/${encodeURIComponent(code)}`;
     const activationUrl = `${appBaseUrl}${activationLink}`;
     const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({

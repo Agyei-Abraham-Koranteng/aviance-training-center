@@ -9,6 +9,7 @@ import {
   interpolateTemplate,
   sendTransactionalEmail,
 } from './emailTemplates.ts';
+import { resolveBasePortalOrigin } from './portalOrigin.ts';
 
 export type NotificationCategory =
   | 'courseAssignments'
@@ -392,21 +393,6 @@ export function maskEmail(email: string | null | undefined): string {
   const at = val.indexOf('@');
   if (at <= 1) return val ? `***${val.slice(at)}` : '—';
   return `${val.slice(0, 2)}***${val.slice(at)}`;
-}
-
-export function resolveBasePortalOrigin(): string {
-  const candidate = String(process.env.APP_URL || '').trim();
-  if (candidate && candidate !== 'MY_APP_URL') {
-    try {
-      const parsed = new URL(candidate);
-      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-        return parsed.origin;
-      }
-    } catch {
-      // ignore invalid APP_URL
-    }
-  }
-  return 'http://localhost:3000';
 }
 
 export function formatAccraDateTimeServer(iso: string): string {

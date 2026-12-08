@@ -18,9 +18,9 @@ import {
   getNotificationEngine,
   NotificationCategory,
   ReminderIntervalCode,
-  resolveBasePortalOrigin,
   sanitizeDestinationUrl,
 } from './src/server/notificationEngine.ts';
+import { resolveBasePortalOrigin } from './src/server/portalOrigin.ts';
 import { supabase } from './src/server/supabaseClient.ts';
 
 dotenv.config();
@@ -272,7 +272,7 @@ app.post(
     const inviteId = `inv-${crypto.randomUUID()}`;
     const code = generateActivationCode();
     const expiresAtMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
-    const appBaseUrl = String(process.env.APP_BASE_URL || process.env.PUBLIC_PORTAL_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+    const appBaseUrl = resolveBasePortalOrigin();
 
     const { data: existing } = await supabase
       .from('users')
@@ -411,7 +411,7 @@ app.post(
 
     const code = generateActivationCode();
     const expiresAtMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
-    const appBaseUrl = String(process.env.APP_BASE_URL || process.env.PUBLIC_PORTAL_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+    const appBaseUrl = resolveBasePortalOrigin();
     const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
       type: 'magiclink',
       email: String(invite.email),
@@ -517,7 +517,7 @@ app.post(
     const parsed = schema.safeParse(req.body);
     if (!parsed.success) return res.status(400).json({ error: 'Enter a valid email address.' });
 
-    const appBaseUrl = String(process.env.APP_BASE_URL || process.env.PUBLIC_PORTAL_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
+    const appBaseUrl = resolveBasePortalOrigin();
     const { data: profile } = await supabase
       .from('users')
       .select('id,email,full_name,status')

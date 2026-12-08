@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { resolveBearerToken } from '../../src/server/authMiddleware.ts';
 import { buildBrandedEmail, sendTransactionalEmail } from '../../src/server/emailTemplates.ts';
 import { getNotificationEngine } from '../../src/server/notificationEngine.ts';
+import { resolveBasePortalOrigin } from '../../src/server/portalOrigin.ts';
 import { supabase } from '../../src/server/supabaseClient.ts';
 
 const userSchema = z.object({
@@ -100,9 +101,7 @@ export default async function handler(req: Request, res: Response) {
     const inviteId = `inv-${crypto.randomUUID()}`;
     const code = generateActivationCode();
     const expiresAtMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
-    const appBaseUrl = String(
-      process.env.APP_BASE_URL || process.env.PUBLIC_PORTAL_URL || 'http://127.0.0.1:3000'
-    ).replace(/\/+$/, '');
+    const appBaseUrl = resolveBasePortalOrigin();
     const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
       type: 'invite',
       email: parsed.data.email,

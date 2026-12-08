@@ -1,4 +1,5 @@
 import nodemailer, { type Transporter } from 'nodemailer';
+import { resolveBasePortalOrigin } from './portalOrigin.ts';
 
 export interface EmailAttachment {
   filename: string;
@@ -65,59 +66,55 @@ export function buildBrandedEmail(payload: EmailTemplatePayload): {
   const safeName = escapeHtml(payload.recipientName || 'Colleague');
   const safePreheader = escapeHtml(payload.preheader || payload.heading);
 
-  const priorityBadge =
+  const priorityLabel =
     payload.priority === 'urgent'
-      ? '<span style="display:inline-block;background:#DC2626;color:#FFFFFF;font-size:10px;font-weight:700;padding:3px 8px;border-radius:4px;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:8px;">URGENT NOTICE</span><br/>'
+      ? 'Urgent notice'
       : payload.priority === 'high'
-      ? '<span style="display:inline-block;background:#00B0D8;color:#172B4D;font-size:10px;font-weight:700;padding:3px 8px;border-radius:4px;letter-spacing:0.8px;text-transform:uppercase;margin-bottom:8px;">PRIORITY TRAINING UPDATE</span><br/>'
+      ? 'Priority update'
       : '';
+  const priorityColor = payload.priority === 'urgent' ? '#FEE2E2' : '#CFFAFE';
+  const priorityTextColor = payload.priority === 'urgent' ? '#991B1B' : '#155E75';
 
   const paragraphsHtml = payload.bodyParagraphs
     .filter(Boolean)
     .map(
       (p) =>
-        `<p style="margin:0 0 14px;font-size:14px;line-height:1.65;color:#334155;">${escapeHtml(p)}</p>`
+        `<p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#334155;">${escapeHtml(p)}</p>`
     )
     .join('\n');
 
   const highlightHtml =
     payload.highlightValue
-      ? `<div style="background:#F5F8FC;border:1px solid #CBD5E1;border-radius:12px;padding:16px 20px;margin:18px 0;">
-          ${payload.highlightLabel ? `<p style="margin:0 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:1px;color:#64748B;font-weight:700;">${escapeHtml(payload.highlightLabel)}</p>` : ''}
-          <p style="margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px;font-weight:700;color:#284898;">${escapeHtml(payload.highlightValue)}</p>
-        </div>`
+      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:24px 0;border:1px solid #D8E2F0;border-radius:12px;background:#F6F9FD;">
+          <tr><td style="padding:18px 20px;">
+            ${payload.highlightLabel ? `<p style="margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:1.4px;color:#64748B;font-weight:700;">${escapeHtml(payload.highlightLabel)}</p>` : ''}
+            <p style="margin:0;font-family:'Courier New',monospace;font-size:24px;line-height:1.3;font-weight:700;letter-spacing:2px;color:#1E3A70;">${escapeHtml(payload.highlightValue)}</p>
+          </td></tr>
+        </table>`
       : '';
 
   const safeCtaUrl = payload.ctaUrl && isSafeHttpUrl(payload.ctaUrl) ? escapeHtml(payload.ctaUrl) : '';
-  let logoOrigin = String(process.env.PUBLIC_PORTAL_URL || '').trim();
-  if (!logoOrigin && payload.ctaUrl && isSafeHttpUrl(payload.ctaUrl)) {
-    try {
-      logoOrigin = new URL(payload.ctaUrl).origin;
-    } catch {
-      logoOrigin = '';
-    }
-  }
-  const emailLogoUrl = logoOrigin
-    ? escapeHtml(`${logoOrigin.replace(/\/+$/, '')}/assets/aistudio/AVIANCEGHANA_4662d3c8.jpg`)
+  const emailLogoUrl = escapeHtml(
+    `${resolveBasePortalOrigin()}/assets/aistudio/AVIANCEGHANA_4662d3c8.jpg`
+  );
+  const priorityHtml = priorityLabel
+    ? `<span style="display:inline-block;padding:6px 10px;border-radius:20px;background:${priorityColor};color:${priorityTextColor};font-size:10px;line-height:1;font-weight:700;letter-spacing:0.8px;text-transform:uppercase;">${priorityLabel}</span>`
     : '';
-  const emailLogoHtml = emailLogoUrl
-    ? `<div style="display:inline-block;background:#FFFFFF;border-radius:8px;padding:6px 10px;margin-bottom:12px;"><img src="${emailLogoUrl}" alt="Aviance Ghana" style="display:block;height:28px;width:auto;border:0;" /></div><br/>`
+  const ctaHtml = payload.ctaLabel && safeCtaUrl
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:26px 0 12px;">
+        <tr><td align="center" bgcolor="#244A91" style="border-radius:9px;">
+          <a href="${safeCtaUrl}" style="display:inline-block;padding:14px 24px;border:1px solid #244A91;border-radius:9px;background:#244A91;color:#FFFFFF;text-decoration:none;font-size:15px;line-height:1.2;font-weight:700;">${escapeHtml(payload.ctaLabel)}</a>
+        </td></tr>
+      </table>`
     : '';
-
-  const ctaHtml =
-    payload.ctaLabel && safeCtaUrl
-      ? `<div style="margin:24px 0 8px;">
-          <a href="${safeCtaUrl}" style="display:inline-block;background:#284898;color:#FFFFFF;text-decoration:none;font-weight:700;font-size:14px;padding:12px 24px;border-radius:10px;">${escapeHtml(payload.ctaLabel)}</a>
-        </div>`
-      : '';
 
   const footerNote = escapeHtml(
     payload.footerNote ||
       'Aviance Ghana Training & Development Portal · Timezone: Africa/Accra (GMT)'
   );
   const unsubscribeHtml = payload.unsubscribeHint
-    ? `<p style="margin:8px 0 0;font-size:11px;color:#64748B;">${escapeHtml(payload.unsubscribeHint)}</p>`
-    : '<p style="margin:8px 0 0;font-size:11px;color:#64748B;">Manage your email &amp; push preferences in Portal Settings &rarr; My Profile &amp; Preferences.</p>';
+    ? `<p style="margin:10px 0 0;font-size:12px;line-height:1.6;color:#64748B;">${escapeHtml(payload.unsubscribeHint)}</p>`
+    : '<p style="margin:10px 0 0;font-size:12px;line-height:1.6;color:#64748B;">Manage email and push preferences in Portal Settings &rarr; My Profile &amp; Preferences.</p>';
 
   const html = `<!doctype html>
 <html lang="en">
@@ -126,33 +123,40 @@ export function buildBrandedEmail(payload: EmailTemplatePayload): {
   <meta name="viewport" content="width=device-width,initial-scale=1.0" />
   <title>${escapeHtml(payload.subject)}</title>
 </head>
-<body style="font-family:'Manrope','Segoe UI',Arial,sans-serif;background:#F5F8FC;color:#172B4D;margin:0;padding:24px 12px;">
-  <span style="display:none;max-height:0;overflow:hidden;opacity:0;">${safePreheader}</span>
-  <div style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;box-shadow:0 4px 20px rgba(23,43,77,0.06);">
-    <div style="background:#172B4D;padding:24px 28px;border-bottom:4px solid #00B0D8;">
-      ${emailLogoHtml}
-      <p style="margin:0;font-size:11px;letter-spacing:1.3px;text-transform:uppercase;color:#88D0E8;font-weight:700;">${safeCompany}</p>
-      <div style="margin-top:8px;">
-        ${priorityBadge}
-        <h1 style="margin:0;font-size:20px;line-height:1.3;color:#FFFFFF;font-weight:700;">${safeHeading}</h1>
-      </div>
-    </div>
-    <div style="padding:28px;">
-      <p style="margin:0 0 14px;font-size:14px;line-height:1.6;color:#172B4D;">Hello <strong>${safeName}</strong>,</p>
-      ${paragraphsHtml}
-      ${highlightHtml}
-      ${ctaHtml}
-      ${
-        safeCtaUrl
-          ? `<p style="margin:14px 0 0;font-size:11px;color:#64748B;word-break:break-all;">Direct portal link: <a href="${safeCtaUrl}" style="color:#284898;">${safeCtaUrl}</a></p>`
-          : ''
-      }
-    </div>
-    <div style="background:#F8FAFC;padding:16px 28px;border-top:1px solid #E2E8F0;font-size:11px;line-height:1.5;color:#64748B;">
-      <p style="margin:0;">${footerNote}</p>
-      ${unsubscribeHtml}
-    </div>
-  </div>
+<body style="margin:0;padding:0;background:#F1F5F9;font-family:Arial,Helvetica,sans-serif;color:#172B4D;">
+  <span style="display:none!important;visibility:hidden;opacity:0;color:transparent;height:0;width:0;overflow:hidden;mso-hide:all;">${safePreheader}</span>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#F1F5F9" style="width:100%;background:#F1F5F9;">
+    <tr><td align="center" style="padding:36px 14px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:620px;background:#FFFFFF;border:1px solid #DCE4EF;border-radius:16px;overflow:hidden;">
+        <tr><td bgcolor="#142C52" style="padding:30px 34px 28px;background:#142C52;border-bottom:4px solid #12B6D7;">
+          <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 22px;background:#FFFFFF;border-radius:8px;">
+            <tr><td style="padding:7px 10px;">
+              <img src="${emailLogoUrl}" width="144" alt="Aviance Ghana Training Centre" style="display:block;width:144px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;" />
+            </td></tr>
+          </table>
+          <p style="margin:0 0 10px;color:#9CC9D8;font-size:11px;line-height:1.4;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;">${safeCompany}</p>
+          ${priorityHtml ? `<div style="margin:0 0 12px;">${priorityHtml}</div>` : ''}
+          <h1 style="margin:0;color:#FFFFFF;font-size:25px;line-height:1.3;font-weight:700;">${safeHeading}</h1>
+        </td></tr>
+        <tr><td style="padding:34px 36px 32px;">
+          <p style="margin:0 0 18px;font-size:16px;line-height:1.6;color:#172B4D;">Hello <strong>${safeName}</strong>,</p>
+          ${paragraphsHtml}
+          ${highlightHtml}
+          ${ctaHtml}
+          ${
+            safeCtaUrl
+              ? `<p style="margin:16px 0 0;font-size:12px;line-height:1.6;color:#64748B;">If the button doesn’t open, copy this secure link into your browser:<br/><a href="${safeCtaUrl}" style="color:#244A91;text-decoration:underline;word-break:break-all;">${safeCtaUrl}</a></p>`
+              : ''
+          }
+        </td></tr>
+        <tr><td bgcolor="#F8FAFC" style="padding:20px 36px 22px;background:#F8FAFC;border-top:1px solid #E2E8F0;">
+          <p style="margin:0;font-size:12px;line-height:1.6;color:#475569;">${footerNote}</p>
+          ${unsubscribeHtml}
+        </td></tr>
+      </table>
+      <p style="margin:18px 0 0;font-size:11px;line-height:1.5;color:#94A3B8;">© Aviance Ghana Training Centre</p>
+    </td></tr>
+  </table>
 </body>
 </html>`;
 

@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import type { Request, Response } from 'express';
-import { resolveBearerToken } from '../../../../src/server/authMiddleware.ts';
-import { buildBrandedEmail, sendTransactionalEmail } from '../../../../src/server/emailTemplates.ts';
-import { supabase } from '../../../../src/server/supabaseClient.ts';
+import { resolveBearerToken } from '../../../src/server/authMiddleware.ts';
+import { buildBrandedEmail, sendTransactionalEmail } from '../../../src/server/emailTemplates.ts';
+import { supabase } from '../../../src/server/supabaseClient.ts';
 
 function generateActivationCode(): string {
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -34,9 +34,11 @@ export default async function handler(req: Request, res: Response) {
       return res.status(403).json({ error: 'Access denied.' });
     }
 
-    const routeParam = req.params.userId;
     const queryParam = req.query.userId;
-    const userId = (routeParam || (typeof queryParam === 'string' ? queryParam : '')).trim();
+    const bodyUserId = req.body?.userId;
+    const userId = String(
+      typeof bodyUserId === 'string' ? bodyUserId : typeof queryParam === 'string' ? queryParam : ''
+    ).trim();
     if (!userId) {
       return res.status(400).json({ error: 'User ID is required.' });
     }

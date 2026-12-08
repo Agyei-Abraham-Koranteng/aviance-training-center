@@ -372,9 +372,10 @@ export const UsersAndStaffPage: React.FC = () => {
 
   const handleReinvite = async (target: any) => {
     try {
-      const res = await apiFetch<any>(`/api/admin/users/${target.id}/reinvite`, {
+      const res = await apiFetch<any>('/api/admin/users/reinvite', {
         method: 'POST',
         headers: gmailAccessToken ? { 'X-Gmail-Token': gmailAccessToken } : undefined,
+        body: JSON.stringify({ userId: target.id }),
       });
       setActivationResult({
         fullName: res.recipientName || target.fullName,

@@ -31,6 +31,7 @@ const EXPRESS_BACKEND_PATHS = new Set([
   '/api/admin/upload',
   '/api/profile/avatar',
   '/api/admin/users',
+  '/api/admin/users/reinvite',
   '/api/admin/users/send-activation-email',
   '/api/auth/password-reset/request',
   '/api/health',

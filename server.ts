@@ -391,12 +391,13 @@ app.post(
 );
 
 app.post(
-  '/api/admin/users/:userId/reinvite',
+  ['/api/admin/users/:userId/reinvite', '/api/admin/users/reinvite'],
   requireAuth,
   requireRole('SUPER_ADMIN', 'TRAINING_ADMIN'),
   notifyRateLimiter,
   async (req: AuthRequest, res) => {
-    const userId = decodeURIComponent(req.params.userId);
+    const userId = decodeURIComponent(req.params.userId || String(req.body?.userId || '').trim());
+    if (!userId) return res.status(400).json({ error: 'User ID is required.' });
     const { data: profile } = await supabase
       .from('users')
       .select('*')

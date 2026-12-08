@@ -286,8 +286,18 @@ app.post(
       email: parsed.data.email,
       options: { redirectTo: `${appBaseUrl}/activate/${encodeURIComponent(code)}` },
     });
-    if (linkError || !linkData?.properties?.action_link) {
+    const authAccountAlreadyExists =
+      linkError?.code === 'email_exists' || /already registered/i.test(linkError?.message || '');
+    if (linkError && !authAccountAlreadyExists) {
       return res.status(502).json({ error: linkError?.message || 'Unable to generate a secure Supabase invitation link.' });
+    }
+    const activationLink = `/activate/${encodeURIComponent(code)}`;
+    const activationUrl = `${appBaseUrl}${activationLink}`;
+    const activationEmailUrl = authAccountAlreadyExists
+      ? activationUrl
+      : linkData?.properties?.action_link;
+    if (!activationEmailUrl) {
+      return res.status(502).json({ error: 'Unable to generate a secure Supabase invitation link.' });
     }
 
     const inviteRow = {
@@ -340,7 +350,7 @@ app.post(
       highlightLabel: 'Activation Code',
       highlightValue: code,
       ctaLabel: 'Activate Account',
-      ctaUrl: linkData.properties.action_link,
+      ctaUrl: activationEmailUrl,
       footerNote: 'This invitation expires in 7 days. It can only be used by authorised staff.',
       priority: 'high',
     });
@@ -368,9 +378,9 @@ app.post(
     return res.status(201).json({
       profile: { inviteId, ...profileRow },
       activationCode: code,
-      activationLink: `/activate/${encodeURIComponent(code)}`,
-      activationUrl: `${appBaseUrl}/activate/${encodeURIComponent(code)}`,
-      devActivationUrl: `${appBaseUrl}/activate/${encodeURIComponent(code)}`,
+      activationLink,
+      activationUrl,
+      devActivationUrl: activationUrl,
       sharedUrlLive: true,
       emailSent: sendResult.ok,
       emailError: sendResult.ok ? null : sendResult.error,

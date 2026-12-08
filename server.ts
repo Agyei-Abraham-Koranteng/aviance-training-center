@@ -412,7 +412,7 @@ app.post(
     const expiresAtMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
     const appBaseUrl = String(process.env.APP_BASE_URL || process.env.PUBLIC_PORTAL_URL || 'http://127.0.0.1:3000').replace(/\/+$/, '');
     const { data: linkData, error: linkError } = await supabase.auth.admin.generateLink({
-      type: 'invite',
+      type: 'magiclink',
       email: String(invite.email),
       options: { redirectTo: `${appBaseUrl}/activate/${encodeURIComponent(code)}` },
     });
